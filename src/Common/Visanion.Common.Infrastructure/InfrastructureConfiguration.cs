@@ -12,6 +12,9 @@ public static class InfrastructureConfiguration
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
+        services.AddHttpContextAccessor();
+        services.AddScoped<ITimeZoneContext, TimeZoneContext>();
+
         return services;
     }
 }

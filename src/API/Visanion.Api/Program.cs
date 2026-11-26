@@ -5,8 +5,8 @@ using Visanion.Api.Extensions;
 using Visanion.Api.Middleware;
 using Visanion.Common.Application;
 using Visanion.Common.Infrastructure;
+using Visanion.Common.Infrastructure.Authentication;
 using Visanion.Common.Presentation.Endpoints;
-using Visanion.Common.Presentation.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,6 +21,7 @@ Assembly[] moduleApplicationAssemblies = [];
 
 builder.Services.AddApplication(moduleApplicationAssemblies);
 builder.Services.AddInfrastructure();
+builder.Services.AddAuthenticationAndAuthorization(builder.Configuration);
 builder.Services.AddRateLimitPolicies(builder.Configuration);
 builder.Services.AddHealthChecks();
 
@@ -28,9 +29,11 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseSerilogRequestLogging();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseRateLimiter();
 
-app.MapHealthChecks("/health").RequireRateLimiting(RateLimitPolicies.Public);
+app.MapHealthEndpoints();
 app.MapEndpoints();
 
 await app.RunAsync();
