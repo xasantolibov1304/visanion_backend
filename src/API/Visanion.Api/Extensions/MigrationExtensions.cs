@@ -1,0 +1,25 @@
+namespace Visanion.Api.Extensions;
+
+using Microsoft.EntityFrameworkCore;
+using Visanion.Modules.Users.Infrastructure.Database;
+
+internal static class MigrationExtensions
+{
+    private const string ApplyOnStartupKey = "Database:ApplyMigrationsOnStartup";
+
+    internal static async Task ApplyMigrationsAsync(this WebApplication app)
+    {
+        if (!app.Configuration.GetValue<bool>(ApplyOnStartupKey))
+        {
+            return;
+        }
+
+        await using var scope = app.Services.CreateAsyncScope();
+
+        await ApplyMigrationAsync<UsersDbContext>(scope);
+    }
+
+    private static async Task ApplyMigrationAsync<TDbContext>(AsyncServiceScope scope)
+        where TDbContext : DbContext =>
+        await scope.ServiceProvider.GetRequiredService<TDbContext>().Database.MigrateAsync();
+}

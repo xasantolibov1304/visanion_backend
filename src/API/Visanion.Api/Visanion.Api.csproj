@@ -6,12 +6,17 @@
 
   <ItemGroup>
     <PackageReference Include="AspNetCore.HealthChecks.NpgSql" Version="9.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
     <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../../Common/Visanion.Common.Infrastructure/Visanion.Common.Infrastructure.csproj" />
     <ProjectReference Include="../../Common/Visanion.Common.Presentation/Visanion.Common.Presentation.csproj" />
+    <ProjectReference Include="../../Modules/Users/Visanion.Modules.Users.Infrastructure/Visanion.Modules.Users.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

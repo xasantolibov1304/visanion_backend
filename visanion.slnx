@@ -4,7 +4,9 @@
     <File Path="CLAUDE.md" />
     <File Path="Directory.Build.props" />
     <File Path="docker-compose.yml" />
+    <File Path="dotnet-tools.json" />
     <File Path="global.json" />
+    <File Path="README.md" />
   </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/API/">
@@ -20,6 +22,16 @@
     <Project Path="src/Common/tests/Visanion.Common.Tests/Visanion.Common.Tests.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Users/">
+    <Project Path="src/Modules/Users/Visanion.Modules.Users.Application/Visanion.Modules.Users.Application.csproj" />
+    <Project Path="src/Modules/Users/Visanion.Modules.Users.Domain/Visanion.Modules.Users.Domain.csproj" />
+    <Project Path="src/Modules/Users/Visanion.Modules.Users.Infrastructure/Visanion.Modules.Users.Infrastructure.csproj" />
+    <Project Path="src/Modules/Users/Visanion.Modules.Users.Presentation/Visanion.Modules.Users.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Users/test/">
+    <Project Path="src/Modules/Users/test/Visanion.Modules.Users.ArchitectureTests/Visanion.Modules.Users.ArchitectureTests.csproj" />
+    <Project Path="src/Modules/Users/test/Visanion.Modules.Users.UnitTests/Visanion.Modules.Users.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/test/">
     <Project Path="test/Visanion.ArchitectureTests/Visanion.ArchitectureTests.csproj" />
   </Folder>

@@ -19,25 +19,34 @@ internal sealed partial class GlobalExceptionHandler(ILogger<GlobalExceptionHand
             ? visanionException.RequestName
             : UnknownRequest;
 
-        Error error;
-        if (DatabaseExceptions.IsUniqueViolation(exception))
-        {
-            LogUniqueViolation(requestName);
-            error = Error.DuplicateKey;
-        }
-        else
-        {
-            LogUnhandledException(exception, requestName);
-            error = Error.Unexpected;
-        }
-
-        await ApiResults.Problem(error).ExecuteAsync(httpContext);
+        await ApiResults.Problem(Classify(httpContext, exception, requestName)).ExecuteAsync(httpContext);
 
         return true;
     }
 
+    private Error Classify(HttpContext httpContext, Exception exception, string requestName)
+    {
+        if (exception is BadHttpRequestException)
+        {
+            LogBadRequest(httpContext.Features.Get<IExceptionHandlerFeature>()?.Endpoint?.DisplayName ?? UnknownRequest);
+            return Error.BadRequest;
+        }
+
+        if (DatabaseExceptions.IsUniqueViolation(exception))
+        {
+            LogUniqueViolation(requestName);
+            return Error.DuplicateKey;
+        }
+
+        LogUnhandledException(exception, requestName);
+        return Error.Unexpected;
+    }
+
     [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled exception while processing {RequestName}")]
     private partial void LogUnhandledException(Exception exception, string requestName);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Request to {Endpoint} could not be bound")]
+    private partial void LogBadRequest(string endpoint);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Unique constraint violated while processing {RequestName}")]
     private partial void LogUniqueViolation(string requestName);

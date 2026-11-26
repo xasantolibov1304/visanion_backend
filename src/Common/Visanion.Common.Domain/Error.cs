@@ -16,6 +16,12 @@ public record Error(string Code, LocalizedMessage Message, ErrorType Type)
         uz: "Bizning tomonda nimadir noto'g'ri ketdi. Birozdan keyin qayta urinib ko'ring.",
         ru: "У нас что-то пошло не так. Пожалуйста, повторите попытку чуть позже.");
 
+    public static readonly Error BadRequest = Problem(
+        "General.BadRequest",
+        en: "The request could not be read. Please check the data and try again.",
+        uz: "So'rovni o'qib bo'lmadi. Ma'lumotlarni tekshirib, qayta urinib ko'ring.",
+        ru: "Не удалось прочитать запрос. Проверьте данные и попробуйте снова.");
+
     public static readonly Error DuplicateKey = Conflict(
         "Conflict.DuplicateKey",
         en: "This record already exists.",

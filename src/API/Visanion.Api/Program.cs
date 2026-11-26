@@ -7,6 +7,7 @@ using Visanion.Common.Application;
 using Visanion.Common.Infrastructure;
 using Visanion.Common.Infrastructure.Authentication;
 using Visanion.Common.Presentation.Endpoints;
+using Visanion.Modules.Users.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,7 +18,10 @@ builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
-Assembly[] moduleApplicationAssemblies = [];
+Assembly[] moduleApplicationAssemblies =
+[
+    Visanion.Modules.Users.Application.AssemblyReference.Assembly
+];
 
 builder.Services.AddApplication(moduleApplicationAssemblies);
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -25,7 +29,11 @@ builder.Services.AddAuthenticationAndAuthorization(builder.Configuration);
 builder.Services.AddRateLimitPolicies(builder.Configuration);
 builder.Services.AddHealthChecksForApi();
 
+builder.Services.AddUsersModule(builder.Configuration);
+
 var app = builder.Build();
+
+await app.ApplyMigrationsAsync();
 
 app.UseExceptionHandler();
 app.UseSerilogRequestLogging();
