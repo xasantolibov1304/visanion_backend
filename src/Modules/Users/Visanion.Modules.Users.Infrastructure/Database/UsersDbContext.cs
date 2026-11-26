@@ -1,23 +1,33 @@
 namespace Visanion.Modules.Users.Infrastructure.Database;
 
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Visanion.Modules.Users.Application.Abstractions.Data;
+using Visanion.Modules.Users.Domain.Sessions;
 using Visanion.Modules.Users.Domain.Users;
+using Visanion.Modules.Users.Infrastructure.Identity;
+using Visanion.Modules.Users.Infrastructure.Sessions;
 using Visanion.Modules.Users.Infrastructure.UserConsents;
 using Visanion.Modules.Users.Infrastructure.UserRoles;
 using Visanion.Modules.Users.Infrastructure.Users;
 
 public sealed class UsersDbContext(DbContextOptions<UsersDbContext> options)
-    : DbContext(options), IUnitOfWork
+    : IdentityUserContext<Account, Guid>(options), IUnitOfWork
 {
-    internal DbSet<User> Users { get; set; }
+    internal DbSet<User> Profiles { get; set; }
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    internal DbSet<Session> Sessions { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder builder)
     {
-        modelBuilder.HasDefaultSchema(Schemas.Users);
+        base.OnModelCreating(builder);
 
-        modelBuilder.ApplyConfiguration(new UserConfiguration());
-        modelBuilder.ApplyConfiguration(new UserConsentConfiguration());
-        modelBuilder.ApplyConfiguration(new UserRoleConfiguration());
+        builder.HasDefaultSchema(Schemas.Users);
+
+        builder.ApplyIdentityTables();
+        builder.ApplyConfiguration(new UserConfiguration());
+        builder.ApplyConfiguration(new UserConsentConfiguration());
+        builder.ApplyConfiguration(new UserRoleConfiguration());
+        builder.ApplyConfiguration(new SessionConfiguration());
     }
 }

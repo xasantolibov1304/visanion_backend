@@ -1,12 +1,12 @@
 namespace Visanion.Common.Infrastructure.Authentication;
 
-internal sealed class SupabaseAuthenticationOptions
+public sealed class AuthenticationOptions
 {
-    internal const string SectionName = "Authentication";
+    public const string SectionName = "Authentication";
 
     public string Issuer { get; init; } = string.Empty;
 
     public string Audience { get; init; } = string.Empty;
 
-    public bool RequireHttpsMetadata { get; init; } = true;
+    public string SigningKey { get; init; } = string.Empty;
 }

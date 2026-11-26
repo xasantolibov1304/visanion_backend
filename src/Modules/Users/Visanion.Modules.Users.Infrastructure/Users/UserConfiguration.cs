@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Visanion.Modules.Users.Application.Users;
 using Visanion.Modules.Users.Domain.Users;
+using Visanion.Modules.Users.Infrastructure.Identity;
 
 internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 {
@@ -21,6 +22,11 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(x => x.TimeZone).HasMaxLength(UserProfileLimits.TimeZoneMaxLength).IsRequired();
         builder.Property(x => x.CreatedOnUtc).IsRequired();
         builder.Property(x => x.UpdatedOnUtc).IsRequired();
+
+        builder.HasOne<Account>()
+            .WithOne()
+            .HasForeignKey<User>(x => x.Id)
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasMany(x => x.Consents)
             .WithOne()

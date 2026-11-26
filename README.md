@@ -5,7 +5,7 @@ rules are in [`CLAUDE.md`](CLAUDE.md).
 
 ## Local development
 
-Requirements: .NET SDK 10.0.404 (pinned in `global.json`) and Docker.
+Requirements: .NET SDK 10.0.404 (pinned in `global.json`), Docker and OpenSSL.
 
 ```bash
 docker compose up -d
@@ -15,12 +15,18 @@ dotnet user-secrets set "ConnectionStrings:Database" \
   "Host=localhost;Port=5432;Database=visanion;Username=postgres;Password=postgres" \
   --project src/API/Visanion.Api
 
+dotnet user-secrets set "Authentication:SigningKey" \
+  "$(openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt)" \
+  --project src/API/Visanion.Api
+
 dotnet run --project src/API/Visanion.Api
 ```
 
-In Development the API applies migrations on startup (`Database:ApplyMigrationsOnStartup`) and validates tokens
-issued by the Supabase CLI (`http://127.0.0.1:54321/auth/v1`). Override the issuer with
-`Authentication__Issuer` to use another Supabase project.
+In Development the API applies migrations on startup (`Database:ApplyMigrationsOnStartup`) and serves Swagger UI
+at `/swagger` (OpenAPI document at `/openapi/v1.json`). Neither is available in other environments.
+
+To try the API in Swagger: `POST auth/register`, then `POST auth/login`, copy `data.accessToken` into
+**Authorize**, then `POST users/me` to create the profile.
 
 Add a migration:
 
@@ -31,25 +37,34 @@ ASPNETCORE_ENVIRONMENT=Development dotnet tool run dotnet-ef migrations add <Nam
   -o Database/Migrations
 ```
 
-Production configuration comes from environment variables: `ConnectionStrings__Database`,
-`Authentication__Issuer` (`https://<project-ref>.supabase.co/auth/v1`) and `Authentication__Audience`
-(`authenticated`).
+Production configuration comes from environment variables: `ConnectionStrings__Database` and
+`Authentication__SigningKey` (a PEM encoded P-256 private key). `Authentication:Issuer`, `Authentication:Audience`
+and the token lifetimes have defaults in `appsettings.json`.
 
 ## Authentication
 
-Supabase Auth issues the access tokens. The API validates them against the project's signing keys
-(`<issuer>/.well-known/jwks.json`); only asymmetric keys (`ES256`, `RS256`) are accepted, so the project must use
-the new JWT signing keys, not the legacy shared secret.
+The API runs its own accounts; there is no external identity provider.
 
-Two custom claims come from the Supabase custom access token hook (see the Users module):
+- Accounts live in the Users module (ASP.NET Core Identity, `users.accounts`). Passwords are hashed by Identity;
+  five wrong passwords lock the account for fifteen minutes.
+- `POST auth/login` returns an access token (JWT, ES256, `Authentication:AccessTokenMinutes`, 15 by default) and a
+  refresh token (`Authentication:RefreshTokenDays`, 30 by default).
+- `POST auth/refresh` rotates the refresh token. Only its SHA-256 hash is stored, on a session; presenting the
+  previous token again revokes the session, because it means the token was copied.
+- `POST auth/logout` revokes the session. An access token stays valid until it expires.
+- The `auth/*` endpoints are public and rate limited per IP (`RateLimiting:authentication`).
+
+Access token claims:
 
 | Claim | Example | Used for |
 |---|---|---|
-| `app_roles` | `["admin"]` | application roles; every signed-in, non-anonymous user also gets `user` |
+| `sub` | `"0c9d…"` | the account id, also the profile id |
+| `app_roles` | `"admin"` | roles beyond `user`; every signed-in user is a `user` |
 | `time_zone` | `"Asia/Tashkent"` | the user's calendar date (`ITimeZoneContext`), UTC when missing |
 
-Supabase's own `role` claim (`authenticated`) is never treated as an application role. Anonymous sessions
-(`is_anonymous: true`) get no role and cannot call any user endpoint.
+Roles and the time zone are read at login and refresh, so a change reaches the token at the next refresh.
+
+Not built yet: email confirmation and password reset (they need email delivery), and account deletion.
 
 ## Outbox and background jobs
 
@@ -63,61 +78,15 @@ The Hangfire dashboard is at `/hangfire` and requires the admin role.
 
 ## Users module
 
-Schema `users`. Owns profiles, consents and application roles.
+Schema `users`. Owns accounts, sessions, profiles, consents and application roles.
 
-- A profile is created once after sign-up (`POST users/me`); its id is the Supabase user id (`sub`).
+- `accounts` and `account_*` are Identity's tables. `sessions` holds one row per signed-in device.
+- A profile is created once after sign-up (`POST users/me`); its id is the account id.
 - Consents keep their history. Granting a new version withdraws the active one; withdrawing keeps the row with
   `withdrawn_on_utc`. A partial unique index allows one active consent per type and user.
 - `users.user_roles` holds roles beyond the default `user` role. There is no endpoint for role changes yet; add
-  the first admin with SQL:
+  the first admin with SQL after that user has created a profile:
 
   ```sql
-  INSERT INTO users.user_roles (user_id, role) VALUES ('<supabase-user-id>', 'admin');
+  INSERT INTO users.user_roles (user_id, role) VALUES ('<account-id>', 'admin');
   ```
-
-  A role change reaches the API when the user's token is next refreshed.
-
-### Supabase custom access token hook
-
-Apply this in the Supabase SQL editor of each project, then enable it under
-Authentication → Hooks → Customize Access Token, choosing `users.custom_access_token_hook`. It is not part of the
-EF migrations because the `supabase_auth_admin` role exists only in Supabase.
-
-```sql
-create or replace function users.custom_access_token_hook(event jsonb)
-returns jsonb
-language plpgsql
-stable
-as $$
-declare
-  claims jsonb := event -> 'claims';
-  target_user_id uuid := (event ->> 'user_id')::uuid;
-  roles jsonb;
-  zone text;
-begin
-  select coalesce(jsonb_agg(r.role), '[]'::jsonb) into roles
-  from users.user_roles r
-  where r.user_id = target_user_id;
-
-  select u.time_zone into zone
-  from users.users u
-  where u.id = target_user_id;
-
-  claims := jsonb_set(claims, '{app_roles}', roles);
-
-  if zone is not null then
-    claims := jsonb_set(claims, '{time_zone}', to_jsonb(zone));
-  end if;
-
-  return jsonb_set(event, '{claims}', claims);
-end;
-$$;
-
-grant usage on schema users to supabase_auth_admin;
-grant execute on function users.custom_access_token_hook(jsonb) to supabase_auth_admin;
-revoke execute on function users.custom_access_token_hook(jsonb) from authenticated, anon, public;
-grant select (user_id, role) on users.user_roles to supabase_auth_admin;
-grant select (id, time_zone) on users.users to supabase_auth_admin;
-```
-
-The hook reads only role names and the time zone; it has no access to names or other profile data.

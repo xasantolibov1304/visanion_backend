@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../Visanion.Modules.Users.Application/Visanion.Modules.Users.Application.csproj" />
+    <ProjectReference Include="../../Visanion.Modules.Users.Infrastructure/Visanion.Modules.Users.Infrastructure.csproj" />
     <ProjectReference Include="../../../../Common/tests/Visanion.Common.Tests/Visanion.Common.Tests.csproj" />
   </ItemGroup>
 

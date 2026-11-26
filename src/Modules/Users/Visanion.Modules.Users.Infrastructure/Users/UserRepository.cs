@@ -7,12 +7,13 @@ using Visanion.Modules.Users.Infrastructure.Database;
 internal sealed class UserRepository(UsersDbContext dbContext) : IUserRepository
 {
     public async Task<User?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
-        await dbContext.Users
+        await dbContext.Profiles
             .Include(x => x.Consents)
+            .Include(x => x.Roles)
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
 
     public async Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
-        await dbContext.Users.AnyAsync(x => x.Id == id, cancellationToken);
+        await dbContext.Profiles.AnyAsync(x => x.Id == id, cancellationToken);
 
-    public void Insert(User user) => dbContext.Users.Add(user);
+    public void Insert(User user) => dbContext.Profiles.Add(user);
 }

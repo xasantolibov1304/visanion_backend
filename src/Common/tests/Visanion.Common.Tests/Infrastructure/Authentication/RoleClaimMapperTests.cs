@@ -4,14 +4,14 @@ using System.Security.Claims;
 using Visanion.Common.Application.Authorization;
 using Visanion.Common.Infrastructure.Authentication;
 
-public class SupabaseRoleMapperTests
+public class RoleClaimMapperTests
 {
     [Fact]
     public void AddApplicationRoles_WhenNoRoleClaim_GrantsUser()
     {
         var identity = Identity();
 
-        SupabaseRoleMapper.AddApplicationRoles(identity);
+        RoleClaimMapper.AddApplicationRoles(identity);
 
         Assert.Equal([Roles.User], RolesOf(identity));
     }
@@ -21,7 +21,7 @@ public class SupabaseRoleMapperTests
     {
         var identity = Identity(new Claim("app_roles", Roles.Admin));
 
-        SupabaseRoleMapper.AddApplicationRoles(identity);
+        RoleClaimMapper.AddApplicationRoles(identity);
 
         Assert.Equal([Roles.Admin, Roles.User], RolesOf(identity));
     }
@@ -29,31 +29,21 @@ public class SupabaseRoleMapperTests
     [Fact]
     public void AddApplicationRoles_IgnoresUnknownRoles()
     {
-        var identity = Identity(new Claim("app_roles", "superuser"), new Claim("app_roles", "user"));
+        var identity = Identity(new Claim("app_roles", "superuser"), new Claim("app_roles", Roles.User));
 
-        SupabaseRoleMapper.AddApplicationRoles(identity);
+        RoleClaimMapper.AddApplicationRoles(identity);
 
         Assert.Equal([Roles.User], RolesOf(identity));
     }
 
     [Fact]
-    public void AddApplicationRoles_DoesNotTreatTheSupabaseRoleClaimAsAnApplicationRole()
+    public void AddApplicationRoles_DoesNotTreatAPlainRoleClaimAsAnApplicationRole()
     {
         var identity = Identity(new Claim("role", Roles.Admin));
 
-        SupabaseRoleMapper.AddApplicationRoles(identity);
+        RoleClaimMapper.AddApplicationRoles(identity);
 
         Assert.DoesNotContain(Roles.Admin, RolesOf(identity));
-    }
-
-    [Fact]
-    public void AddApplicationRoles_WhenAnonymous_GrantsNothing()
-    {
-        var identity = Identity(new Claim("is_anonymous", "true"), new Claim("app_roles", Roles.Admin));
-
-        SupabaseRoleMapper.AddApplicationRoles(identity);
-
-        Assert.Empty(RolesOf(identity));
     }
 
     private static ClaimsIdentity Identity(params Claim[] claims) =>

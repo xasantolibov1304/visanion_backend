@@ -4,12 +4,17 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Visanion.Common.Infrastructure.Authentication;
 using Visanion.Common.Presentation.Endpoints;
 using Visanion.Modules.Users.Application.Abstractions.Authentication;
 using Visanion.Modules.Users.Application.Abstractions.Data;
+using Visanion.Modules.Users.Application.Abstractions.Identity;
+using Visanion.Modules.Users.Domain.Sessions;
 using Visanion.Modules.Users.Domain.Users;
 using Visanion.Modules.Users.Infrastructure.Authentication;
 using Visanion.Modules.Users.Infrastructure.Database;
+using Visanion.Modules.Users.Infrastructure.Identity;
+using Visanion.Modules.Users.Infrastructure.Sessions;
 using Visanion.Modules.Users.Infrastructure.Users;
 
 public static class UsersModule
@@ -36,6 +41,16 @@ public static class UsersModule
         services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<UsersDbContext>());
 
+        services.AddIdentityCore<Account>(IdentitySettings.Configure)
+            .AddEntityFrameworkStores<UsersDbContext>();
+
+        services.Configure<TokenLifetimeOptions>(configuration.GetSection(AuthenticationOptions.SectionName));
+
+        services.AddScoped<IIdentityProvider, IdentityProvider>();
+        services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
+        services.AddSingleton<IRefreshTokenGenerator, RefreshTokenGenerator>();
+
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<ISessionRepository, SessionRepository>();
     }
 }

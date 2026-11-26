@@ -3,16 +3,11 @@ namespace Visanion.Common.Infrastructure.Authentication;
 using System.Security.Claims;
 using Visanion.Common.Application.Authorization;
 
-internal static class SupabaseRoleMapper
+internal static class RoleClaimMapper
 {
     internal static void AddApplicationRoles(ClaimsIdentity identity)
     {
-        if (IsAnonymous(identity))
-        {
-            return;
-        }
-
-        var roles = identity.FindAll(SupabaseClaims.ApplicationRoles)
+        var roles = identity.FindAll(TokenClaims.Roles)
             .Select(claim => claim.Value)
             .Append(Roles.User)
             .Where(Roles.All.Contains)
@@ -20,7 +15,4 @@ internal static class SupabaseRoleMapper
 
         identity.AddClaims([.. roles.Select(role => new Claim(ClaimTypes.Role, role))]);
     }
-
-    private static bool IsAnonymous(ClaimsIdentity identity) =>
-        bool.TryParse(identity.FindFirst(SupabaseClaims.IsAnonymous)?.Value, out var isAnonymous) && isAnonymous;
 }

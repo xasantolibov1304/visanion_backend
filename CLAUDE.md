@@ -26,14 +26,15 @@ Product boundaries that code must respect everywhere:
 - `TargetFramework` and `LangVersion` (`14`) are set once in `Directory.Build.props`; do not use C# 15 features
   (union types, closed hierarchies) while the target is `net10.0`
 - every package version stays on the `10.x` line that matches the target (EF Core, ASP.NET Core, `Microsoft.Extensions.*`)
-- PostgreSQL (Supabase-hosted) via Npgsql, snake_case naming (`EFCore.NamingConventions`)
+- PostgreSQL via Npgsql, snake_case naming (`EFCore.NamingConventions`)
 - **EF Core for writes only, Dapper for reads only**
 - MediatR (CQRS), FluentValidation
 - Serilog (structured logging only)
-- JWT bearer authentication: tokens are issued by **Supabase Auth** and validated by this API; role-based policies
+- accounts with **ASP.NET Core Identity** (email and password) in the Users module; this API issues and validates
+  its own JWT access tokens (ES256) and rotating refresh tokens; role-based policies
 - Hangfire for background and recurring jobs (PostgreSQL storage, `hangfire` schema)
 - Claude (Anthropic API) behind `ILanguageModel` (section 10)
-- Supabase Storage through its S3-compatible API behind `IFileStorage`
+- S3-compatible object storage (MinIO locally) behind `IFileStorage`
 - xUnit + hand-written fakes for unit tests, NetArchTest for architecture tests
 - `SonarAnalyzer.CSharp` on every project, `Nullable` and `ImplicitUsings` enabled (`Directory.Build.props`)
 
@@ -123,7 +124,7 @@ Application and Infrastructure expose internals to the unit tests:
 
 | Module | Schema | Owns | Reference for |
 |---|---|---|---|
-| Users | `users` | profiles, onboarding answers, roles, consents, account deletion; the only module that talks to Supabase Auth | consent and identity rules |
+| Users | `users` | accounts, sessions and tokens, profiles, onboarding answers, roles, consents, account deletion | consent and identity rules |
 | Catalog | `catalog` | countries, visa types, question bank and its translations, library articles, versioned prompts | admin-edited content |
 | Interviews | `interviews` | interviews, messages, feedback reports | **reference module**: copy its shape |
 | Documents | `documents` | uploaded documents, extracted fields, document checks, automatic deletion | file and AI-extraction work |
@@ -151,7 +152,7 @@ bring in their own infrastructure patterns. **Check Common before writing someth
 | Data | `IDbConnectionFactory` (Dapper), `LikePatterns` (escaped `ILIKE` search), Dapper type handlers |
 | Time | `IDateTimeProvider`, `ITimeZoneContext` |
 | Validation | `RuleBuilderExtensions` (`WithError`, `CountryCode`, `PhoneNumber`, `LanguageCode`, `CurrencyCode`, ...) |
-| Authorization | `Roles`, `Policies`, `ClaimsPrincipal` helpers (Supabase claims) |
+| Authorization | `Roles`, `Policies`, `ClaimsPrincipal` helpers, `TokenClaims`, `JwtSigningKey` |
 | AI | `ILanguageModel`, `ModelRequest`, `ModelReply`, `ModelChunk`, `ModelUsage`, `ModelTier`; Infrastructure `AnthropicLanguageModel` |
 | Files | `IFileStorage`, `StoredFile`; Infrastructure `S3FileStorage` |
 | Presentation | `IEndpoint`, `AddEndpoints` / `MapEndpoints`, `ApiResults.ToResponse`, `RateLimitPolicies` |
@@ -871,7 +872,7 @@ A new module must be present in:
 **Never put a paid or rate-limited outside call behind a public endpoint**: every endpoint that reaches Claude,
 speech services or storage requires a signed-in user, including the free trial interview.
 
-Secrets (`Ai:Anthropic:ApiKey`, the S3 keys, payment provider keys, the database password) come from environment
+Secrets (`Ai:Anthropic:ApiKey`, `Authentication:SigningKey`, the S3 keys, payment provider keys, the database password) come from environment
 variables or user secrets, never from a committed `appsettings*.json`.
 
 No business logic in the host.
@@ -1116,17 +1117,25 @@ internal sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : IC
 }
 ```
 
-- Supabase Auth issues the access token (email and Google sign-in). The API validates its signature against the
-  Supabase project keys, its issuer and its audience. `GetUserId()` reads the `sub` claim.
-- Application roles (`User`, `Admin`) come from a role claim added to the token by a Supabase custom access token
-  hook from `users.user_roles`. Common maps that claim to `ClaimTypes.Role`; modules never parse Supabase claims.
+- The Users module owns accounts: ASP.NET Core Identity stores them in the `users` schema (`accounts`, `account_*`
+  tables) and handles password hashing and lockout. Sign-in is email and password; other methods are added there.
+- `POST auth/login` issues a short-lived JWT access token signed with `Authentication:SigningKey` (ES256, P-256) and a
+  refresh token. Only the refresh token's SHA-256 hash is stored, on a `Session`. Each refresh rotates it; presenting
+  the previous token again revokes the whole session.
+- Common validates the access token (signature, issuer, audience, lifetime; ES256 only). `GetUserId()` reads the
+  `sub` claim.
+- Application roles (`User`, `Admin`) come from `users.user_roles` and travel in the `app_roles` claim; the time zone
+  travels in `time_zone`. Common maps `app_roles` to `ClaimTypes.Role` and gives every signed-in user `User`; modules
+  never parse token claims. A role or time zone change reaches the token at the next login or refresh.
 - Authorization is role based: `.RequireAuthorization(Policies.X)` on the endpoint. Policies are defined in
   Common's `AuthenticationExtensions`; `Admin` also passes `User`. Add a new policy there rather than checking
   roles in a handler.
 - **Ownership is checked in the handler.** A user's interviews, documents, reports and payments are visible only
   to that user; another user's id returns `NotFound`, so ids cannot be probed.
-- Users live in Supabase Auth; only the Users module talks to it, through `IIdentityProviderClient`
-  (account deletion, role changes).
+- Only the Users module touches accounts, through `Abstractions/Identity/IIdentityProvider` (implemented with
+  Identity's `UserManager`). Application code never references Identity types.
+- Identity's `UserManager` saves on its own (account creation, failed-attempt counts). A handler that calls
+  `IIdentityProvider` makes its own changes after that call and saves them once.
 
 ---
 
@@ -1146,7 +1155,7 @@ internal sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : IC
 - Every call that sends personal data to Claude or a speech service first checks the user's AI-processing consent
   through the module's `IUsersService` adapter (`Document.ConsentMissing`).
 - Deleting an account publishes `UserDeletedIntegrationEvent`; every module deletes that user's rows and files
-  with an idempotent command, and Users deletes the Supabase Auth user.
+  with an idempotent command, and Users deletes the account and its sessions.
 - Biometric data (face images, voice) may have to stay in Uzbekistan under the personal data law. Do not add a
   feature that stores face images or voice longer than processing needs until the legal answer is recorded in `README.md`.
 
@@ -1251,17 +1260,16 @@ internal static class InterviewList
 
 ## 16. Database
 
-- PostgreSQL is hosted by Supabase. The API connects with its own database role through a session-mode
-  connection; EF migrations and Hangfire use the same connection string.
+- The API connects to PostgreSQL with its own database role; EF migrations and Hangfire use the same connection
+  string. Where production data is hosted must satisfy the personal data law (section 13).
 - each module owns **one PostgreSQL schema** (`Database/Schemas.cs`); its migrations history table lives in that schema
-- **nothing in `public`**, and module schemas are never added to the Supabase Data API's exposed schemas; the API
-  is the only way to the data, and access rules live in handlers (section 12)
+- **nothing in `public`**; the API is the only way to the data, and access rules live in handlers (section 12)
 - `UseSnakeCaseNamingConvention()` on every `DbContext`
 - migrations belong to Infrastructure (`Database/Migrations/`) and are applied at startup when
   `Database:ApplyMigrationsOnStartup` is true
-- add a migration: `dotnet ef migrations add <Name> -p src/Modules/<M>/Visanion.Modules.<M>.Infrastructure -s src/API/Visanion.Api -o Database/Migrations`
+- add a migration (local tool from `dotnet-tools.json`): `ASPNETCORE_ENVIRONMENT=Development dotnet tool run dotnet-ef migrations add <Name> -p src/Modules/<M>/Visanion.Modules.<M>.Infrastructure -s src/API/Visanion.Api -o Database/Migrations`
 - no foreign keys across schemas
-- local development uses `docker-compose.yml` (PostgreSQL, MinIO), never the production Supabase project
+- local development uses `docker-compose.yml` (PostgreSQL, MinIO), never the production database
 
 ---
 
@@ -1459,7 +1467,7 @@ A "quick fix" still goes in the right module, layer and abstraction.
 - a module duplicating something Common already has; adding to Common "just in case"
 - exceptions for expected business outcomes, ad hoc errors, an error without every language
 - `DateTime.UtcNow` and friends in application code; entities reading a clock
-- reading claims in handlers; calling Supabase Auth outside the Users module
+- reading claims in handlers; touching accounts or Identity types outside the Users module's Infrastructure
 - saving more than once per handler; adding outbox events, notifications or audit after `SaveChangesAsync`
 - string-concatenated SQL values
 - a mocking library in tests; unit tests that call a real model or service
@@ -1468,7 +1476,7 @@ A "quick fix" still goes in the right module, layer and abstraction.
 - a visa verdict ("approved", "refused") anywhere in the API
 - personal data in logs, events, audit entries or error messages; full passport numbers anywhere
 - a paid outside call (AI, speech) behind an endpoint that does not require a signed-in user
-- tables in `public`, or module schemas exposed through the Supabase Data API
+- tables in `public`
 - enqueuing Hangfire jobs from handlers
 - comments of any kind (section 5.10)
 - country-specific assumptions (section 14)

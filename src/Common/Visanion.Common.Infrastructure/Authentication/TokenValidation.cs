@@ -3,28 +3,25 @@ namespace Visanion.Common.Infrastructure.Authentication;
 using System.Security.Claims;
 using Microsoft.IdentityModel.Tokens;
 
-internal static class SupabaseTokenValidation
+internal static class TokenValidation
 {
-    private const string JwksPath = "/.well-known/jwks.json";
-
     private static readonly TimeSpan ClockSkew = TimeSpan.FromSeconds(30);
 
-    internal static TokenValidationParameters CreateParameters(SupabaseAuthenticationOptions options) =>
+    internal static TokenValidationParameters CreateParameters(AuthenticationOptions options, JwtSigningKey signingKey) =>
         new()
         {
             ValidIssuer = options.Issuer,
             ValidAudience = options.Audience,
+            IssuerSigningKey = signingKey.Key,
             ValidateIssuer = true,
             ValidateAudience = true,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
             RequireSignedTokens = true,
             RequireExpirationTime = true,
-            ValidAlgorithms = [SecurityAlgorithms.EcdsaSha256, SecurityAlgorithms.RsaSha256],
+            ValidAlgorithms = [SecurityAlgorithms.EcdsaSha256],
             ClockSkew = ClockSkew,
-            NameClaimType = SupabaseClaims.Subject,
+            NameClaimType = TokenClaims.Subject,
             RoleClaimType = ClaimTypes.Role
         };
-
-    internal static string JwksAddress(string issuer) => issuer.TrimEnd('/') + JwksPath;
 }

@@ -10,17 +10,22 @@ internal static class RateLimitingExtensions
     internal static IServiceCollection AddRateLimitPolicies(this IServiceCollection services, IConfiguration configuration)
     {
         var section = configuration.GetSection(SectionName);
-        var publicLimit = section.GetSection(RateLimitPolicies.Public).Get<FixedWindowLimit>()
-                          ?? throw new InvalidOperationException("Rate limit configuration for the public policy is missing");
+        var limits = RateLimitPolicies.All.ToDictionary(
+            policy => policy,
+            policy => section.GetSection(policy).Get<FixedWindowLimit>()
+                      ?? throw new InvalidOperationException($"Rate limit configuration for the {policy} policy is missing"));
 
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-            options.AddPolicy(RateLimitPolicies.Public, httpContext =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    httpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty,
-                    _ => publicLimit.ToOptions()));
+            foreach (var (policy, limit) in limits)
+            {
+                options.AddPolicy(policy, httpContext =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        httpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty,
+                        _ => limit.ToOptions()));
+            }
         });
 
         return services;

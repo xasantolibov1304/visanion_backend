@@ -1,7 +1,10 @@
 namespace Visanion.Modules.Users.UnitTests;
 
+using Visanion.Common.Domain;
 using Visanion.Modules.Users.Application.Abstractions.Authentication;
 using Visanion.Modules.Users.Application.Abstractions.Data;
+using Visanion.Modules.Users.Application.Abstractions.Identity;
+using Visanion.Modules.Users.Domain.Sessions;
 using Visanion.Modules.Users.Domain.Users;
 
 internal sealed class FakeCurrentUser : ICurrentUser
@@ -45,4 +48,64 @@ internal sealed class FakeUserRepository : IUserRepository
         _users[user.Id] = user;
         _inserted.Add(user);
     }
+}
+
+internal sealed class FakeIdentityProvider : IIdentityProvider
+{
+    public Result<Guid> RegisterResult { get; set; } = Guid.NewGuid();
+
+    public Result<Guid> VerifyResult { get; set; } = Guid.NewGuid();
+
+    public string? RegisteredEmail { get; private set; }
+
+    public Task<Result<Guid>> RegisterAsync(string email, string password, CancellationToken cancellationToken = default)
+    {
+        RegisteredEmail = email;
+        return Task.FromResult(RegisterResult);
+    }
+
+    public Task<Result<Guid>> VerifyPasswordAsync(string email, string password, CancellationToken cancellationToken = default) =>
+        Task.FromResult(VerifyResult);
+}
+
+internal sealed class FakeAccessTokenIssuer : IAccessTokenIssuer
+{
+    public IReadOnlyCollection<string>? IssuedRoles { get; private set; }
+
+    public string? IssuedTimeZone { get; private set; }
+
+    public AccessToken Issue(Guid userId, IReadOnlyCollection<string> roles, string? timeZone, DateTime utcNow)
+    {
+        IssuedRoles = roles;
+        IssuedTimeZone = timeZone;
+        return new AccessToken($"access-{userId}", utcNow.AddMinutes(15));
+    }
+}
+
+internal sealed class FakeRefreshTokenGenerator : IRefreshTokenGenerator
+{
+    private int _next;
+
+    public TimeSpan Lifetime => TimeSpan.FromDays(30);
+
+    public RefreshToken Generate()
+    {
+        var value = $"refresh-{++_next}";
+        return new RefreshToken(value, HashOf(value));
+    }
+
+    public string HashOf(string token) => $"hash:{token}";
+}
+
+internal sealed class FakeSessionRepository : ISessionRepository
+{
+    private readonly List<Session> _sessions = [];
+
+    public IReadOnlyCollection<Session> Sessions => _sessions;
+
+    public Task<Session?> GetByRefreshTokenHashAsync(string refreshTokenHash, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_sessions.SingleOrDefault(session =>
+            session.RefreshTokenHash == refreshTokenHash || session.PreviousRefreshTokenHash == refreshTokenHash));
+
+    public void Insert(Session session) => _sessions.Add(session);
 }

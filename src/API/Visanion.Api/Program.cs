@@ -28,6 +28,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddAuthenticationAndAuthorization(builder.Configuration);
 builder.Services.AddRateLimitPolicies(builder.Configuration);
 builder.Services.AddHealthChecksForApi();
+builder.Services.AddOpenApiDocumentation();
 
 builder.Services.AddUsersModule(builder.Configuration);
 
@@ -36,6 +37,7 @@ var app = builder.Build();
 await app.ApplyMigrationsAsync();
 
 app.UseExceptionHandler();
+app.MapOpenApiDocumentation();
 app.UseSerilogRequestLogging();
 app.UseAuthentication();
 app.UseAuthorization();
