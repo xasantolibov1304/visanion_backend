@@ -11,14 +11,14 @@ using Visanion.Modules.Users.Application.Abstractions.Catalog;
 using Visanion.Modules.Users.Application.Abstractions.Data;
 using Visanion.Modules.Users.Application.Abstractions.Identity;
 using Visanion.Modules.Users.Catalog;
-using Visanion.Modules.Users.Domain.Onboardings;
 using Visanion.Modules.Users.Domain.Sessions;
+using Visanion.Modules.Users.Domain.UserOnboardings;
 using Visanion.Modules.Users.Domain.Users;
 using Visanion.Modules.Users.Infrastructure.Authentication;
 using Visanion.Modules.Users.Infrastructure.Database;
 using Visanion.Modules.Users.Infrastructure.Identity;
-using Visanion.Modules.Users.Infrastructure.Onboardings;
 using Visanion.Modules.Users.Infrastructure.Sessions;
+using Visanion.Modules.Users.Infrastructure.UserOnboardings;
 using Visanion.Modules.Users.Infrastructure.Users;
 
 public static class UsersModule
@@ -56,7 +56,7 @@ public static class UsersModule
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<ISessionRepository, SessionRepository>();
-        services.AddScoped<IOnboardingRepository, OnboardingRepository>();
+        services.AddScoped<IUserOnboardingRepository, UserOnboardingRepository>();
 
         services.AddScoped<ICatalogService, CatalogService>();
     }

@@ -11,4 +11,6 @@ public sealed record MyProfileResponse(
     DateTime UpdatedOnUtc)
 {
     public IReadOnlyList<ActiveConsentResponse> Consents { get; init; } = [];
+
+    public MyOnboardingResponse? Onboarding { get; init; }
 }

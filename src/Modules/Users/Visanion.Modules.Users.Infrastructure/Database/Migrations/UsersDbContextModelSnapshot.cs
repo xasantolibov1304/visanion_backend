@@ -104,70 +104,6 @@ namespace Visanion.Modules.Users.Infrastructure.Database.Migrations
                     b.ToTable("account_tokens", "users");
                 });
 
-            modelBuilder.Entity("Visanion.Modules.Users.Domain.OnboardingAnswers.OnboardingAnswer", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<Guid>("OnboardingId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("onboarding_id");
-
-                    b.Property<string>("QuestionKey")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("question_key");
-
-                    b.Property<string>("Value")
-                        .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)")
-                        .HasColumnName("value");
-
-                    b.HasKey("Id")
-                        .HasName("pk_onboarding_answers");
-
-                    b.HasIndex("OnboardingId", "QuestionKey")
-                        .IsUnique()
-                        .HasDatabaseName("ix_onboarding_answers_onboarding_id_question_key");
-
-                    b.ToTable("onboarding_answers", "users");
-                });
-
-            modelBuilder.Entity("Visanion.Modules.Users.Domain.Onboardings.Onboarding", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTime>("CreatedOnUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_on_utc");
-
-                    b.Property<DateTime>("UpdatedOnUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_on_utc");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.Property<Guid>("VisaTypeId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("visa_type_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_onboardings");
-
-                    b.HasIndex("UserId", "VisaTypeId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_onboardings_user_id_visa_type_id");
-
-                    b.ToTable("onboardings", "users");
-                });
-
             modelBuilder.Entity("Visanion.Modules.Users.Domain.Sessions.Session", b =>
                 {
                     b.Property<Guid>("Id")
@@ -260,6 +196,71 @@ namespace Visanion.Modules.Users.Infrastructure.Database.Migrations
                         .HasFilter("withdrawn_on_utc IS NULL");
 
                     b.ToTable("user_consents", "users");
+                });
+
+            modelBuilder.Entity("Visanion.Modules.Users.Domain.UserOnboardings.UserOnboarding", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTime>("CompletedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_on_utc");
+
+                    b.PrimitiveCollection<int[]>("Concerns")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("concerns");
+
+                    b.Property<int>("Ds160Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("ds160_status");
+
+                    b.Property<int>("EnglishLevel")
+                        .HasColumnType("integer")
+                        .HasColumnName("english_level");
+
+                    b.Property<int?>("InterviewBooking")
+                        .HasColumnType("integer")
+                        .HasColumnName("interview_booking");
+
+                    b.Property<DateOnly?>("InterviewDate")
+                        .HasColumnType("date")
+                        .HasColumnName("interview_date");
+
+                    b.Property<DateOnly?>("LastRefusedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("last_refused_on");
+
+                    b.Property<int>("PreviousVisaOutcome")
+                        .HasColumnType("integer")
+                        .HasColumnName("previous_visa_outcome");
+
+                    b.PrimitiveCollection<int[]>("ReadyDocuments")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("ready_documents");
+
+                    b.Property<int?>("RefusalCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("refusal_count");
+
+                    b.Property<DateTime>("UpdatedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_on_utc");
+
+                    b.Property<Guid>("VisaTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("visa_type_id");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_user_onboardings");
+
+                    b.HasIndex("VisaTypeId")
+                        .HasDatabaseName("ix_user_onboardings_visa_type_id");
+
+                    b.ToTable("user_onboardings", "users");
                 });
 
             modelBuilder.Entity("Visanion.Modules.Users.Domain.UserRoles.UserRole", b =>
@@ -441,26 +442,6 @@ namespace Visanion.Modules.Users.Infrastructure.Database.Migrations
                         .HasConstraintName("fk_account_tokens_accounts_user_id");
                 });
 
-            modelBuilder.Entity("Visanion.Modules.Users.Domain.OnboardingAnswers.OnboardingAnswer", b =>
-                {
-                    b.HasOne("Visanion.Modules.Users.Domain.Onboardings.Onboarding", null)
-                        .WithMany("Answers")
-                        .HasForeignKey("OnboardingId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_onboarding_answers_onboardings_onboarding_id");
-                });
-
-            modelBuilder.Entity("Visanion.Modules.Users.Domain.Onboardings.Onboarding", b =>
-                {
-                    b.HasOne("Visanion.Modules.Users.Domain.Users.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_onboardings_users_user_id");
-                });
-
             modelBuilder.Entity("Visanion.Modules.Users.Domain.Sessions.Session", b =>
                 {
                     b.HasOne("Visanion.Modules.Users.Infrastructure.Identity.Account", null)
@@ -481,6 +462,16 @@ namespace Visanion.Modules.Users.Infrastructure.Database.Migrations
                         .HasConstraintName("fk_user_consents_users_user_id");
                 });
 
+            modelBuilder.Entity("Visanion.Modules.Users.Domain.UserOnboardings.UserOnboarding", b =>
+                {
+                    b.HasOne("Visanion.Modules.Users.Domain.Users.User", null)
+                        .WithOne()
+                        .HasForeignKey("Visanion.Modules.Users.Domain.UserOnboardings.UserOnboarding", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_onboardings_users_user_id");
+                });
+
             modelBuilder.Entity("Visanion.Modules.Users.Domain.UserRoles.UserRole", b =>
                 {
                     b.HasOne("Visanion.Modules.Users.Domain.Users.User", null)
@@ -499,11 +490,6 @@ namespace Visanion.Modules.Users.Infrastructure.Database.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_users_accounts_id");
-                });
-
-            modelBuilder.Entity("Visanion.Modules.Users.Domain.Onboardings.Onboarding", b =>
-                {
-                    b.Navigation("Answers");
                 });
 
             modelBuilder.Entity("Visanion.Modules.Users.Domain.Users.User", b =>

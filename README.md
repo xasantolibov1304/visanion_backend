@@ -91,12 +91,15 @@ Schema `users`. Owns accounts, sessions, profiles, consents and application role
   ```sql
   INSERT INTO users.user_roles (user_id, role) VALUES ('<account-id>', 'admin');
   ```
-- Onboarding answers are kept per user and visa type (`onboardings`, `onboarding_answers`), so a user preparing for
-  two visas has two sets. `PUT users/me/onboardings/{visaTypeId}` replaces the whole set: the answers are checked
-  against the visa type's active questions from Catalog (through the `ICatalogService` adapter in
-  `Visanion.Modules.Users.Catalog`), and a wrong answer comes back as a field error `answers.<key>`. Values are
-  stored as normalized text: numbers in invariant format, dates as `yyyy-MM-dd`, yes/no as `true`/`false`.
-  The interview will read them as the consul's context about the user.
+- Each user has one onboarding (`users.user_onboardings`, keyed by the profile id), saved with
+  `PUT users/me/onboarding` and returned in `GET users/me` as `onboarding`. The questions are fixed in code:
+  the visa type (an active Catalog visa type, checked through the `ICatalogService` adapter in
+  `Visanion.Modules.Users.Catalog`), DS-160 status, interview booking and date, ready documents, previous visa
+  outcome (refusal count and last refusal date), English level and up to two concerns. Answers that do not apply
+  are dropped: no booking unless DS-160 is submitted, no date unless the interview is scheduled, no refusal
+  details unless refused. The interview date cannot be in the past and the last refusal cannot be in the future,
+  both on the user's calendar. Passport and DS-160 numbers are never asked.
+  The interview will read the onboarding as the consul's context about the user.
 
 ## Catalog module
 
@@ -113,11 +116,6 @@ A new country or visa type is a row here, never code.
   the same purpose and visa type, so a retired version can be activated again to roll back. An activated text never
   changes, so `PromptVersionId` on an interview always points to the exact text that was used. Run the evals before
   activating a version.
-- Onboarding questions are defined per visa type: a stable `key` (`university_name`), an answer type (`Text`,
-  `Number`, `Date`, `YesNo`), whether it is required, a sort order and the text in each locale. The key and the
-  answer type never change after creation, because users' answers are stored under the key; deactivate a question
-  and add a new one instead. Signed-in users read the active questions with
-  `GET catalog/visa-types/{visaTypeId}/onboarding-questions?locale=`.
 - Public endpoints (rate limited): `GET catalog/countries` and `GET catalog/countries/{code}/visa-types`, both with
   `?locale=`. Everything else is under `admin/catalog/*` and requires the admin role.
 - Other modules read prompts and questions through their `ICatalogService` adapter, which sends

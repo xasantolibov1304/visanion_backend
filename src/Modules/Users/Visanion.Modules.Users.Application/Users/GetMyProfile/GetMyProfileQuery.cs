@@ -55,7 +55,11 @@ internal sealed class GetMyProfileQueryHandler(
             return Result.Failure<MyProfileResponse>(UserErrors.NotFound);
         }
 
-        return profile with { Consents = await ReadConsentsAsync(connection, parameters, cancellationToken) };
+        return profile with
+        {
+            Consents = await ReadConsentsAsync(connection, parameters, cancellationToken),
+            Onboarding = await OnboardingReader.ReadAsync(connection, currentUser.UserId, cancellationToken)
+        };
     }
 
     private static async Task<IReadOnlyList<ActiveConsentResponse>> ReadConsentsAsync(

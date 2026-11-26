@@ -90,88 +90,6 @@ namespace Visanion.Modules.Catalog.Infrastructure.Database.Migrations
                     b.ToTable("country_translations", "catalog");
                 });
 
-            modelBuilder.Entity("Visanion.Modules.Catalog.Domain.OnboardingQuestionTranslations.OnboardingQuestionTranslation", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<string>("Locale")
-                        .IsRequired()
-                        .HasMaxLength(8)
-                        .HasColumnType("character varying(8)")
-                        .HasColumnName("locale");
-
-                    b.Property<Guid>("OnboardingQuestionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("onboarding_question_id");
-
-                    b.Property<string>("Text")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("text");
-
-                    b.HasKey("Id")
-                        .HasName("pk_onboarding_question_translations");
-
-                    b.HasIndex("OnboardingQuestionId", "Locale")
-                        .IsUnique()
-                        .HasDatabaseName("ix_onboarding_question_translations_onboarding_question_id_loc");
-
-                    b.ToTable("onboarding_question_translations", "catalog");
-                });
-
-            modelBuilder.Entity("Visanion.Modules.Catalog.Domain.OnboardingQuestions.OnboardingQuestion", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<int>("AnswerType")
-                        .HasColumnType("integer")
-                        .HasColumnName("answer_type");
-
-                    b.Property<DateTime>("CreatedOnUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_on_utc");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_active");
-
-                    b.Property<bool>("IsRequired")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_required");
-
-                    b.Property<string>("Key")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("key");
-
-                    b.Property<int>("SortOrder")
-                        .HasColumnType("integer")
-                        .HasColumnName("sort_order");
-
-                    b.Property<DateTime>("UpdatedOnUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_on_utc");
-
-                    b.Property<Guid>("VisaTypeId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("visa_type_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_onboarding_questions");
-
-                    b.HasIndex("VisaTypeId", "Key")
-                        .IsUnique()
-                        .HasDatabaseName("ix_onboarding_questions_visa_type_id_key");
-
-                    b.ToTable("onboarding_questions", "catalog");
-                });
-
             modelBuilder.Entity("Visanion.Modules.Catalog.Domain.PromptVersions.PromptVersion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -385,26 +303,6 @@ namespace Visanion.Modules.Catalog.Infrastructure.Database.Migrations
                         .HasConstraintName("fk_country_translations_countries_country_id");
                 });
 
-            modelBuilder.Entity("Visanion.Modules.Catalog.Domain.OnboardingQuestionTranslations.OnboardingQuestionTranslation", b =>
-                {
-                    b.HasOne("Visanion.Modules.Catalog.Domain.OnboardingQuestions.OnboardingQuestion", null)
-                        .WithMany("Texts")
-                        .HasForeignKey("OnboardingQuestionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_onboarding_question_translations_onboarding_questions_onboa");
-                });
-
-            modelBuilder.Entity("Visanion.Modules.Catalog.Domain.OnboardingQuestions.OnboardingQuestion", b =>
-                {
-                    b.HasOne("Visanion.Modules.Catalog.Domain.VisaTypes.VisaType", null)
-                        .WithMany()
-                        .HasForeignKey("VisaTypeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_onboarding_questions_visa_types_visa_type_id");
-                });
-
             modelBuilder.Entity("Visanion.Modules.Catalog.Domain.PromptVersions.PromptVersion", b =>
                 {
                     b.HasOne("Visanion.Modules.Catalog.Domain.VisaTypes.VisaType", null)
@@ -458,11 +356,6 @@ namespace Visanion.Modules.Catalog.Infrastructure.Database.Migrations
             modelBuilder.Entity("Visanion.Modules.Catalog.Domain.Countries.Country", b =>
                 {
                     b.Navigation("Names");
-                });
-
-            modelBuilder.Entity("Visanion.Modules.Catalog.Domain.OnboardingQuestions.OnboardingQuestion", b =>
-                {
-                    b.Navigation("Texts");
                 });
 
             modelBuilder.Entity("Visanion.Modules.Catalog.Domain.Questions.Question", b =>

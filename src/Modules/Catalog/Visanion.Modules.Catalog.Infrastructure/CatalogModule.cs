@@ -7,13 +7,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Visanion.Common.Presentation.Endpoints;
 using Visanion.Modules.Catalog.Application.Abstractions.Data;
 using Visanion.Modules.Catalog.Domain.Countries;
-using Visanion.Modules.Catalog.Domain.OnboardingQuestions;
 using Visanion.Modules.Catalog.Domain.PromptVersions;
 using Visanion.Modules.Catalog.Domain.Questions;
 using Visanion.Modules.Catalog.Domain.VisaTypes;
 using Visanion.Modules.Catalog.Infrastructure.Countries;
 using Visanion.Modules.Catalog.Infrastructure.Database;
-using Visanion.Modules.Catalog.Infrastructure.OnboardingQuestions;
 using Visanion.Modules.Catalog.Infrastructure.PromptVersions;
 using Visanion.Modules.Catalog.Infrastructure.Questions;
 using Visanion.Modules.Catalog.Infrastructure.VisaTypes;
@@ -45,6 +43,5 @@ public static class CatalogModule
         services.AddScoped<IVisaTypeRepository, VisaTypeRepository>();
         services.AddScoped<IQuestionRepository, QuestionRepository>();
         services.AddScoped<IPromptVersionRepository, PromptVersionRepository>();
-        services.AddScoped<IOnboardingQuestionRepository, OnboardingQuestionRepository>();
     }
 }

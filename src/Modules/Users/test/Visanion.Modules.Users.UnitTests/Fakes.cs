@@ -1,12 +1,13 @@
 namespace Visanion.Modules.Users.UnitTests;
 
+using Visanion.Common.Application.Clock;
 using Visanion.Common.Domain;
 using Visanion.Modules.Users.Application.Abstractions.Authentication;
 using Visanion.Modules.Users.Application.Abstractions.Catalog;
 using Visanion.Modules.Users.Application.Abstractions.Data;
 using Visanion.Modules.Users.Application.Abstractions.Identity;
-using Visanion.Modules.Users.Domain.Onboardings;
 using Visanion.Modules.Users.Domain.Sessions;
+using Visanion.Modules.Users.Domain.UserOnboardings;
 using Visanion.Modules.Users.Domain.Users;
 
 internal sealed class FakeCurrentUser : ICurrentUser
@@ -112,39 +113,39 @@ internal sealed class FakeSessionRepository : ISessionRepository
     public void Insert(Session session) => _sessions.Add(session);
 }
 
-internal sealed class FakeOnboardingRepository : IOnboardingRepository
+internal sealed class FakeCatalogService : ICatalogService
 {
-    private readonly List<Onboarding> _onboardings = [];
+    public HashSet<Guid> ActiveVisaTypeIds { get; } = [];
 
-    public IReadOnlyCollection<Onboarding> Onboardings => _onboardings;
+    public Task<bool> IsVisaTypeActiveAsync(Guid visaTypeId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(ActiveVisaTypeIds.Contains(visaTypeId));
+}
 
-    public Onboarding Add(Guid userId, Guid visaTypeId, IReadOnlyDictionary<string, string> answers)
+internal sealed class FakeUserOnboardingRepository : IUserOnboardingRepository
+{
+    private readonly List<UserOnboarding> _onboardings = [];
+
+    public IReadOnlyCollection<UserOnboarding> Onboardings => _onboardings;
+
+    public UserOnboarding Add(Guid userId, Guid visaTypeId)
     {
-        var onboarding = Onboarding.Start(userId, visaTypeId, new DateTime(2025, 12, 1, 0, 0, 0, DateTimeKind.Utc));
-        onboarding.ReplaceAnswers(answers, onboarding.CreatedOnUtc);
+        var onboarding = UserOnboarding.Start(userId, new DateTime(2025, 12, 1, 0, 0, 0, DateTimeKind.Utc));
+        onboarding.ChooseVisaType(visaTypeId, onboarding.CompletedOnUtc);
         _onboardings.Add(onboarding);
         return onboarding;
     }
 
-    public Task<Onboarding?> GetAsync(Guid userId, Guid visaTypeId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_onboardings.SingleOrDefault(onboarding =>
-            onboarding.UserId == userId && onboarding.VisaTypeId == visaTypeId));
+    public Task<UserOnboarding?> GetAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_onboardings.SingleOrDefault(onboarding => onboarding.UserId == userId));
 
-    public void Insert(Onboarding onboarding) => _onboardings.Add(onboarding);
+    public void Insert(UserOnboarding onboarding) => _onboardings.Add(onboarding);
 }
 
-internal sealed class FakeCatalogService : ICatalogService
+internal sealed class FakeTimeZoneContext : ITimeZoneContext
 {
-    public Result<IReadOnlyList<OnboardingQuestionDefinition>> Questions { get; set; } =
-        Result.Success<IReadOnlyList<OnboardingQuestionDefinition>>([]);
+    public DateOnly TodayDate { get; set; } = new(2026, 1, 1);
 
-    public Guid? RequestedVisaTypeId { get; private set; }
+    public DateOnly Today() => TodayDate;
 
-    public Task<Result<IReadOnlyList<OnboardingQuestionDefinition>>> GetOnboardingQuestionsAsync(
-        Guid visaTypeId,
-        CancellationToken cancellationToken = default)
-    {
-        RequestedVisaTypeId = visaTypeId;
-        return Task.FromResult(Questions);
-    }
+    public DateTime ToLocal(DateTime utcDateTime) => utcDateTime;
 }

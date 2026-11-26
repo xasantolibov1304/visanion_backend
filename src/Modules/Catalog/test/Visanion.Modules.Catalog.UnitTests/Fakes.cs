@@ -2,7 +2,6 @@ namespace Visanion.Modules.Catalog.UnitTests;
 
 using Visanion.Modules.Catalog.Application.Abstractions.Data;
 using Visanion.Modules.Catalog.Domain.Countries;
-using Visanion.Modules.Catalog.Domain.OnboardingQuestions;
 using Visanion.Modules.Catalog.Domain.PromptVersions;
 using Visanion.Modules.Catalog.Domain.Questions;
 using Visanion.Modules.Catalog.Domain.VisaTypes;
@@ -123,33 +122,4 @@ internal sealed class FakePromptVersionRepository : IPromptVersionRepository
             .Max());
 
     public void Insert(PromptVersion promptVersion) => _versions.Add(promptVersion);
-}
-
-internal sealed class FakeOnboardingQuestionRepository : IOnboardingQuestionRepository
-{
-    private readonly List<OnboardingQuestion> _questions = [];
-
-    public IReadOnlyCollection<OnboardingQuestion> Questions => _questions;
-
-    public OnboardingQuestion Add(Guid visaTypeId, string key)
-    {
-        var question = OnboardingQuestion.Create(
-            visaTypeId,
-            key,
-            OnboardingAnswerType.Text,
-            isRequired: true,
-            sortOrder: 1,
-            TestData.English("Which university admitted you?"),
-            TestData.CreatedOnUtc);
-        _questions.Add(question);
-        return question;
-    }
-
-    public Task<OnboardingQuestion?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_questions.SingleOrDefault(question => question.Id == id));
-
-    public Task<bool> IsKeyTakenAsync(Guid visaTypeId, string key, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_questions.Exists(question => question.VisaTypeId == visaTypeId && question.Key == key));
-
-    public void Insert(OnboardingQuestion question) => _questions.Add(question);
 }
