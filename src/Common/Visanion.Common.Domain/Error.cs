@@ -16,6 +16,12 @@ public record Error(string Code, LocalizedMessage Message, ErrorType Type)
         uz: "Bizning tomonda nimadir noto'g'ri ketdi. Birozdan keyin qayta urinib ko'ring.",
         ru: "У нас что-то пошло не так. Пожалуйста, повторите попытку чуть позже.");
 
+    public static readonly Error DuplicateKey = Conflict(
+        "Conflict.DuplicateKey",
+        en: "This record already exists.",
+        uz: "Bu yozuv allaqachon mavjud.",
+        ru: "Такая запись уже существует.");
+
     public static Error Failure(string code, string en, string uz, string ru) =>
         new(code, new LocalizedMessage(en, uz, ru), ErrorType.Failure);
 

@@ -37,6 +37,14 @@ public class CommonLayerTests
             "Microsoft.AspNetCore");
 
     [Fact]
+    public void Application_DoesNotDependOnPersistenceOrJobs() =>
+        AssertNoDependency(
+            Visanion.Common.Application.AssemblyReference.Assembly,
+            "Microsoft.EntityFrameworkCore",
+            "Npgsql",
+            "Hangfire");
+
+    [Fact]
     public void Domain_DoesNotDependOnEntityFrameworkCore() =>
         AssertNoDependency(
             Visanion.Common.Domain.AssemblyReference.Assembly,

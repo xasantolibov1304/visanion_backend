@@ -20,10 +20,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 Assembly[] moduleApplicationAssemblies = [];
 
 builder.Services.AddApplication(moduleApplicationAssemblies);
-builder.Services.AddInfrastructure();
+builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddAuthenticationAndAuthorization(builder.Configuration);
 builder.Services.AddRateLimitPolicies(builder.Configuration);
-builder.Services.AddHealthChecks();
+builder.Services.AddHealthChecksForApi();
 
 var app = builder.Build();
 
@@ -34,6 +34,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapHealthEndpoints();
+app.MapBackgroundJobsDashboard();
 app.MapEndpoints();
 
 await app.RunAsync();

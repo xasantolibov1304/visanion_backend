@@ -6,10 +6,18 @@ using Visanion.Common.Presentation.RateLimiting;
 
 internal static class HealthCheckExtensions
 {
-    internal const string InternalTag = "internal";
-
+    private const string InternalTag = "internal";
+    private const string DatabaseCheckName = "database";
     private const string HealthPath = "/health";
     private const string DetailsPath = "/health/details";
+
+    internal static IServiceCollection AddHealthChecksForApi(this IServiceCollection services)
+    {
+        services.AddHealthChecks()
+            .AddNpgSql(name: DatabaseCheckName, tags: [InternalTag]);
+
+        return services;
+    }
 
     internal static WebApplication MapHealthEndpoints(this WebApplication app)
     {
