@@ -1,0 +1,26 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="CLAUDE.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="docker-compose.yml" />
+    <File Path="global.json" />
+  </Folder>
+  <Folder Name="/src/" />
+  <Folder Name="/src/API/">
+    <Project Path="src/API/Visanion.Api/Visanion.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Common/">
+    <Project Path="src/Common/Visanion.Common.Application/Visanion.Common.Application.csproj" />
+    <Project Path="src/Common/Visanion.Common.Domain/Visanion.Common.Domain.csproj" />
+    <Project Path="src/Common/Visanion.Common.Infrastructure/Visanion.Common.Infrastructure.csproj" />
+    <Project Path="src/Common/Visanion.Common.Presentation/Visanion.Common.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Common/tests/">
+    <Project Path="src/Common/tests/Visanion.Common.Tests/Visanion.Common.Tests.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/test/">
+    <Project Path="test/Visanion.ArchitectureTests/Visanion.ArchitectureTests.csproj" />
+  </Folder>
+</Solution>

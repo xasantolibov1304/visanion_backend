@@ -1,0 +1,29 @@
+services:
+  visanion.database:
+    image: postgres:17
+    container_name: visanion.database
+    environment:
+      POSTGRES_DB: visanion
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - visanion-database:/var/lib/postgresql/data
+
+  visanion.storage:
+    image: minio/minio:latest
+    container_name: visanion.storage
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - visanion-storage:/data
+
+volumes:
+  visanion-database:
+  visanion-storage:
