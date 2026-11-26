@@ -4,4 +4,8 @@
     <ProjectReference Include="../Visanion.Common.Application/Visanion.Common.Application.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Visanion.Common.Tests" />
+  </ItemGroup>
+
 </Project>

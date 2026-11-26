@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../Visanion.Common.Application/Visanion.Common.Application.csproj" />
+    <ProjectReference Include="../../Visanion.Common.Presentation/Visanion.Common.Presentation.csproj" />
   </ItemGroup>
 
 </Project>

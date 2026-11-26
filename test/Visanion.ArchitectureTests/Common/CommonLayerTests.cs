@@ -31,6 +31,12 @@ public class CommonLayerTests
             InfrastructureNamespace);
 
     [Fact]
+    public void Application_DoesNotDependOnAspNetCore() =>
+        AssertNoDependency(
+            Visanion.Common.Application.AssemblyReference.Assembly,
+            "Microsoft.AspNetCore");
+
+    [Fact]
     public void Domain_DoesNotDependOnEntityFrameworkCore() =>
         AssertNoDependency(
             Visanion.Common.Domain.AssemblyReference.Assembly,

@@ -1,0 +1,33 @@
+namespace Visanion.Common.Domain;
+
+public record Error(string Code, LocalizedMessage Message, ErrorType Type)
+{
+    public static readonly Error None = new(string.Empty, LocalizedMessage.Empty, ErrorType.Failure);
+
+    public static readonly Error NullValue = Failure(
+        "General.NullValue",
+        en: "A required value was not provided.",
+        uz: "Majburiy qiymat berilmagan.",
+        ru: "Обязательное значение не передано.");
+
+    public static readonly Error Unexpected = Failure(
+        "General.Unexpected",
+        en: "Something went wrong on our side. Please try again in a moment.",
+        uz: "Bizning tomonda nimadir noto'g'ri ketdi. Birozdan keyin qayta urinib ko'ring.",
+        ru: "У нас что-то пошло не так. Пожалуйста, повторите попытку чуть позже.");
+
+    public static Error Failure(string code, string en, string uz, string ru) =>
+        new(code, new LocalizedMessage(en, uz, ru), ErrorType.Failure);
+
+    public static Error Problem(string code, string en, string uz, string ru) =>
+        new(code, new LocalizedMessage(en, uz, ru), ErrorType.Problem);
+
+    public static Error NotFound(string code, string en, string uz, string ru) =>
+        new(code, new LocalizedMessage(en, uz, ru), ErrorType.NotFound);
+
+    public static Error Conflict(string code, string en, string uz, string ru) =>
+        new(code, new LocalizedMessage(en, uz, ru), ErrorType.Conflict);
+
+    public static Error Forbidden(string code, string en, string uz, string ru) =>
+        new(code, new LocalizedMessage(en, uz, ru), ErrorType.Forbidden);
+}

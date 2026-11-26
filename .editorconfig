@@ -30,7 +30,7 @@ dotnet_style_qualification_for_event = false:error
 dotnet_style_predefined_type_for_locals_parameters_members = true:error
 dotnet_style_predefined_type_for_member_access = true:error
 
-dotnet_style_require_accessibility_modifiers = always:error
+dotnet_style_require_accessibility_modifiers = for_non_interface_members:error
 dotnet_style_readonly_field = true:error
 
 csharp_style_var_for_built_in_types = true:suggestion
@@ -89,6 +89,7 @@ dotnet_diagnostic.IDE0161.severity = error
 dotnet_diagnostic.IDE0065.severity = error
 dotnet_diagnostic.IDE0290.severity = error
 dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1716.severity = none
 
 [**/Migrations/*.cs]
 generated_code = true
