@@ -2,8 +2,10 @@ namespace Visanion.Modules.Users.UnitTests;
 
 using Visanion.Common.Domain;
 using Visanion.Modules.Users.Application.Abstractions.Authentication;
+using Visanion.Modules.Users.Application.Abstractions.Catalog;
 using Visanion.Modules.Users.Application.Abstractions.Data;
 using Visanion.Modules.Users.Application.Abstractions.Identity;
+using Visanion.Modules.Users.Domain.Onboardings;
 using Visanion.Modules.Users.Domain.Sessions;
 using Visanion.Modules.Users.Domain.Users;
 
@@ -108,4 +110,41 @@ internal sealed class FakeSessionRepository : ISessionRepository
             session.RefreshTokenHash == refreshTokenHash || session.PreviousRefreshTokenHash == refreshTokenHash));
 
     public void Insert(Session session) => _sessions.Add(session);
+}
+
+internal sealed class FakeOnboardingRepository : IOnboardingRepository
+{
+    private readonly List<Onboarding> _onboardings = [];
+
+    public IReadOnlyCollection<Onboarding> Onboardings => _onboardings;
+
+    public Onboarding Add(Guid userId, Guid visaTypeId, IReadOnlyDictionary<string, string> answers)
+    {
+        var onboarding = Onboarding.Start(userId, visaTypeId, new DateTime(2025, 12, 1, 0, 0, 0, DateTimeKind.Utc));
+        onboarding.ReplaceAnswers(answers, onboarding.CreatedOnUtc);
+        _onboardings.Add(onboarding);
+        return onboarding;
+    }
+
+    public Task<Onboarding?> GetAsync(Guid userId, Guid visaTypeId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_onboardings.SingleOrDefault(onboarding =>
+            onboarding.UserId == userId && onboarding.VisaTypeId == visaTypeId));
+
+    public void Insert(Onboarding onboarding) => _onboardings.Add(onboarding);
+}
+
+internal sealed class FakeCatalogService : ICatalogService
+{
+    public Result<IReadOnlyList<OnboardingQuestionDefinition>> Questions { get; set; } =
+        Result.Success<IReadOnlyList<OnboardingQuestionDefinition>>([]);
+
+    public Guid? RequestedVisaTypeId { get; private set; }
+
+    public Task<Result<IReadOnlyList<OnboardingQuestionDefinition>>> GetOnboardingQuestionsAsync(
+        Guid visaTypeId,
+        CancellationToken cancellationToken = default)
+    {
+        RequestedVisaTypeId = visaTypeId;
+        return Task.FromResult(Questions);
+    }
 }

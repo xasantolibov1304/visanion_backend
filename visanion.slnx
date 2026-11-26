@@ -22,8 +22,19 @@
     <Project Path="src/Common/tests/Visanion.Common.Tests/Visanion.Common.Tests.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Catalog/">
+    <Project Path="src/Modules/Catalog/Visanion.Modules.Catalog.Application/Visanion.Modules.Catalog.Application.csproj" />
+    <Project Path="src/Modules/Catalog/Visanion.Modules.Catalog.Domain/Visanion.Modules.Catalog.Domain.csproj" />
+    <Project Path="src/Modules/Catalog/Visanion.Modules.Catalog.Infrastructure/Visanion.Modules.Catalog.Infrastructure.csproj" />
+    <Project Path="src/Modules/Catalog/Visanion.Modules.Catalog.Presentation/Visanion.Modules.Catalog.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Catalog/test/">
+    <Project Path="src/Modules/Catalog/test/Visanion.Modules.Catalog.ArchitectureTests/Visanion.Modules.Catalog.ArchitectureTests.csproj" />
+    <Project Path="src/Modules/Catalog/test/Visanion.Modules.Catalog.UnitTests/Visanion.Modules.Catalog.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Users/">
     <Project Path="src/Modules/Users/Visanion.Modules.Users.Application/Visanion.Modules.Users.Application.csproj" />
+    <Project Path="src/Modules/Users/Visanion.Modules.Users.Catalog/Visanion.Modules.Users.Catalog.csproj" />
     <Project Path="src/Modules/Users/Visanion.Modules.Users.Domain/Visanion.Modules.Users.Domain.csproj" />
     <Project Path="src/Modules/Users/Visanion.Modules.Users.Infrastructure/Visanion.Modules.Users.Infrastructure.csproj" />
     <Project Path="src/Modules/Users/Visanion.Modules.Users.Presentation/Visanion.Modules.Users.Presentation.csproj" />

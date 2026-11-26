@@ -7,6 +7,7 @@ using Visanion.Common.Application;
 using Visanion.Common.Infrastructure;
 using Visanion.Common.Infrastructure.Authentication;
 using Visanion.Common.Presentation.Endpoints;
+using Visanion.Modules.Catalog.Infrastructure;
 using Visanion.Modules.Users.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,7 +21,8 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 Assembly[] moduleApplicationAssemblies =
 [
-    Visanion.Modules.Users.Application.AssemblyReference.Assembly
+    Visanion.Modules.Users.Application.AssemblyReference.Assembly,
+    Visanion.Modules.Catalog.Application.AssemblyReference.Assembly
 ];
 
 builder.Services.AddApplication(moduleApplicationAssemblies);
@@ -31,6 +33,7 @@ builder.Services.AddHealthChecksForApi();
 builder.Services.AddOpenApiDocumentation();
 
 builder.Services.AddUsersModule(builder.Configuration);
+builder.Services.AddCatalogModule(builder.Configuration);
 
 var app = builder.Build();
 
