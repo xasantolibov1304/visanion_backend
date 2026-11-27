@@ -174,6 +174,10 @@ namespace Visanion.Modules.Interviews.Infrastructure.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("prompt_version_id");
 
+                    b.Property<Guid?>("RequestedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_user_id");
+
                     b.Property<DateTime>("RequestedOnUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("requested_on_utc");
@@ -199,10 +203,14 @@ namespace Visanion.Modules.Interviews.Infrastructure.Database.Migrations
 
                     b.HasIndex("InterviewId")
                         .IsUnique()
-                        .HasDatabaseName("ix_feedback_reports_interview_id");
+                        .HasDatabaseName("ix_feedback_reports_interview_id")
+                        .HasFilter("status = 1");
 
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_feedback_reports_user_id");
+
+                    b.HasIndex("InterviewId", "RequestedOnUtc")
+                        .HasDatabaseName("ix_feedback_reports_interview_id_requested_on_utc");
 
                     b.ToTable("feedback_reports", "interviews");
                 });
@@ -351,8 +359,8 @@ namespace Visanion.Modules.Interviews.Infrastructure.Database.Migrations
             modelBuilder.Entity("Visanion.Modules.Interviews.Domain.FeedbackReports.FeedbackReport", b =>
                 {
                     b.HasOne("Visanion.Modules.Interviews.Domain.Interviews.Interview", null)
-                        .WithOne()
-                        .HasForeignKey("Visanion.Modules.Interviews.Domain.FeedbackReports.FeedbackReport", "InterviewId")
+                        .WithMany()
+                        .HasForeignKey("InterviewId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_feedback_reports_interviews_interview_id");

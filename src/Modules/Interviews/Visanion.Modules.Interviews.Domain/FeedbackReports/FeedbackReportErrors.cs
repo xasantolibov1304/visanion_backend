@@ -22,6 +22,24 @@ public static class FeedbackReportErrors
         uz: "Bu fikr-mulohaza tayyor yoki hali yozilmoqda, qayta urinishga hojat yo'q.",
         ru: "Этот отзыв уже готов или ещё составляется, повторять нечего.");
 
+    public static readonly Error AlreadyPending = Error.Conflict(
+        "Feedback.AlreadyPending",
+        en: "Feedback for this interview is being written. Wait until it is ready.",
+        uz: "Bu intervyu uchun fikr-mulohaza yozilmoqda. Tayyor bo'lishini kuting.",
+        ru: "Отзыв для этого интервью уже составляется. Дождитесь, пока он будет готов.");
+
+    public static readonly Error InterviewNotFinished = Error.Conflict(
+        "Feedback.InterviewNotFinished",
+        en: "Feedback can be written only for a finished interview.",
+        uz: "Fikr-mulohaza faqat tugagan intervyu uchun yoziladi.",
+        ru: "Отзыв можно составить только для завершённого интервью.");
+
+    public static readonly Error NoAnswers = Error.Conflict(
+        "Feedback.NoAnswers",
+        en: "No question was answered in this interview, so there is nothing to give feedback on.",
+        uz: "Bu intervyuda birorta savolga javob berilmagan, baholanadigan narsa yo'q.",
+        ru: "В этом интервью нет ни одного ответа, оценивать нечего.");
+
     public static readonly Error ModelUnavailable = Error.Failure(
         "Feedback.ModelUnavailable",
         en: "The AI could not write your feedback right now.",

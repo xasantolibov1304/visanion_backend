@@ -7,7 +7,7 @@ using Visanion.Common.Domain;
 using Visanion.Modules.Interviews.Application.Abstractions.Authentication;
 using Visanion.Modules.Interviews.Domain.FeedbackReports;
 
-public sealed record GetMyFeedbackQuery(Guid InterviewId) : IQuery<FeedbackReportResponse>;
+public sealed record GetMyFeedbackQuery(Guid InterviewId, Guid? ReportId = null) : IQuery<FeedbackReportResponse>;
 
 internal sealed class GetMyFeedbackQueryHandler(
     IDbConnectionFactory dbConnectionFactory,
@@ -29,6 +29,9 @@ internal sealed class GetMyFeedbackQueryHandler(
         FROM interviews.feedback_reports f
         WHERE f.interview_id = @InterviewId
           AND f.user_id = @UserId
+          AND (@ReportId::uuid IS NULL OR f.id = @ReportId)
+        ORDER BY f.requested_on_utc DESC
+        LIMIT 1
         """;
 
     private const string CriteriaSql =
@@ -61,7 +64,7 @@ internal sealed class GetMyFeedbackQueryHandler(
         var report = await connection.QuerySingleOrDefaultAsync<FeedbackReportResponse>(
             new CommandDefinition(
                 ReportSql,
-                new { request.InterviewId, currentUser.UserId },
+                new { request.InterviewId, request.ReportId, currentUser.UserId },
                 cancellationToken: cancellationToken));
 
         if (report is null)

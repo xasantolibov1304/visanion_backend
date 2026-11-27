@@ -127,8 +127,9 @@ A turn is one consul question and the applicant's answer. The flow for the clien
 5. `POST interviews/{id}/finish` ends the interview early. Both ways of finishing publish
    `InterviewFinishedIntegrationEvent` and, when at least one question was answered, create a `Pending` feedback
    report in the same transaction.
-6. `GET interviews/{id}/feedback` returns the report; poll it until `status` is `Ready` or `Failed`.
-   `POST interviews/{id}/feedback/retry` puts a `Failed` report back in the queue.
+6. `GET interviews/{id}/feedback` returns the latest report (`?reportId=` for an earlier one); poll it until
+   `status` is `Ready` or `Failed`. `GET interviews/{id}/feedback/reports` lists every report of the interview.
+   `POST interviews/{id}/feedback/retry` puts the latest report back in the queue when it `Failed`.
 
 `GET interviews` (paged, `?visaTypeCode=&status=`) and `GET interviews/{id}` (with the transcript) read only the
 signed-in user's interviews; another user's id is `Interview.NotFound`.
@@ -167,6 +168,14 @@ retry) and sends `GenerateFeedbackCommand`, which is idempotent: a report that i
   outbox retries; after `Interviews:FeedbackMaxAttempts` the report fails. A missing profile or a withdrawn
   AI-processing consent fails it at once.
 - Every model call publishes `AiUsageRecordedIntegrationEvent` with purpose `InterviewFeedback`.
+- An interview keeps every report it ever had; each stores the prompt version it was written with. An admin can
+  have a finished interview assessed again with the prompt that is active now
+  (`POST admin/interviews/{id}/feedback/regenerate`): a new `Pending` report is added and the earlier ones stay, so
+  the user sees the new one first and can still open the old ones. At most one report per interview is `Pending`
+  (a partial unique index). The report records which admin asked for it.
+- Admins see interviews and their report history as metadata only (`GET admin/interviews`,
+  `GET admin/interviews/{id}/feedback/reports`): ids, statuses, prompt versions, dates. Opening a report's content
+  or a transcript needs an audited command, which comes with the Audit module.
 
 ### Voice mode
 
@@ -255,7 +264,8 @@ A new country or visa type is a row here, never code.
 - Translatable text lives in `country_translations`, `visa_type_translations` and `question_translations`, one row
   per locale (`uz`, `ru`, `en`). English is required and is shown when the requested locale is missing.
 - Prompts are versioned per purpose (`InterviewConsul`, `InterviewFeedback`, `DocumentCheck`) and visa type.
-  A new version starts as a draft and only a draft can be edited. Activating a version retires the active one for
+  A new version starts as a draft and only a draft can be edited or deleted
+  (`PUT|DELETE admin/catalog/prompt-versions/{id}`). Activating a version retires the active one for
   the same purpose and visa type, so a retired version can be activated again to roll back. An activated text never
   changes, so `PromptVersionId` on an interview always points to the exact text that was used. Run the evals before
   activating a version.

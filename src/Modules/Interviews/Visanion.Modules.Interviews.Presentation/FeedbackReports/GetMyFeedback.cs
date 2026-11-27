@@ -18,9 +18,10 @@ internal sealed class GetMyFeedback : IEndpoint
         app.MapGet("interviews/{id:guid}/feedback", async (
             [FromServices] ISender sender,
             Guid id,
+            [FromQuery] Guid? reportId,
             CancellationToken cancellationToken) =>
         {
-            var result = await sender.Send(new GetMyFeedbackQuery(id), cancellationToken);
+            var result = await sender.Send(new GetMyFeedbackQuery(id, reportId), cancellationToken);
 
             return result.ToResponse();
         })

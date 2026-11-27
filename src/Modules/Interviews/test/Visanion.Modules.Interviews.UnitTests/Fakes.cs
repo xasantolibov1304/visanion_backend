@@ -223,8 +223,11 @@ internal sealed class FakeFeedbackReportRepository : IFeedbackReportRepository
 
     public IReadOnlyCollection<FeedbackReport> Reports => _reports;
 
-    public Task<FeedbackReport?> GetByInterviewIdAsync(Guid interviewId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_reports.SingleOrDefault(report => report.InterviewId == interviewId));
+    public Task<FeedbackReport?> GetPendingByInterviewIdAsync(Guid interviewId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_reports.SingleOrDefault(report => report.InterviewId == interviewId && report.IsPending));
+
+    public Task<FeedbackReport?> GetLatestByInterviewIdAsync(Guid interviewId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_reports.LastOrDefault(report => report.InterviewId == interviewId));
 
     public void Insert(FeedbackReport report) => _reports.Add(report);
 }

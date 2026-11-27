@@ -22,6 +22,12 @@ public static class PromptVersionErrors
         uz: "Faqat qoralamani tahrirlash mumkin. Faollashtirilgan promptni o'zgartirish uchun yangi versiya yarating.",
         ru: "Редактировать можно только черновик. Чтобы изменить активированный промпт, создайте новую версию.");
 
+    public static readonly Error NotDeletable = Error.Conflict(
+        "PromptVersion.NotDeletable",
+        en: "Only a draft can be deleted. An activated version is kept because interviews refer to its exact text; activate another version to replace it.",
+        uz: "Faqat qoralamani o'chirish mumkin. Faollashtirilgan versiya saqlanadi, chunki intervyular aynan uning matniga bog'langan; uni almashtirish uchun boshqa versiyani faollashtiring.",
+        ru: "Удалить можно только черновик. Активированная версия сохраняется, потому что интервью ссылаются на её точный текст; чтобы заменить её, активируйте другую версию.");
+
     public static readonly Error AlreadyActive = Error.Conflict(
         "PromptVersion.AlreadyActive",
         en: "This prompt version is already active.",

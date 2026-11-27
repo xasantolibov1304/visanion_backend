@@ -27,4 +27,6 @@ internal sealed class PromptVersionRepository(CatalogDbContext dbContext) : IPro
             .MaxAsync(x => (int?)x.Version, cancellationToken) ?? 0;
 
     public void Insert(PromptVersion promptVersion) => dbContext.PromptVersions.Add(promptVersion);
+
+    public void Remove(PromptVersion promptVersion) => dbContext.PromptVersions.Remove(promptVersion);
 }

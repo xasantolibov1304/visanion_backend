@@ -21,8 +21,8 @@ internal sealed class FeedbackReportConfiguration : IEntityTypeConfiguration<Fee
         builder.Property(x => x.RequestedOnUtc).IsRequired();
 
         builder.HasOne<Interview>()
-            .WithOne()
-            .HasForeignKey<FeedbackReport>(x => x.InterviewId)
+            .WithMany()
+            .HasForeignKey(x => x.InterviewId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasMany(x => x.Criteria)
@@ -38,7 +38,10 @@ internal sealed class FeedbackReportConfiguration : IEntityTypeConfiguration<Fee
         builder.Navigation(x => x.Criteria).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(x => x.AnswerReviews).UsePropertyAccessMode(PropertyAccessMode.Field);
 
-        builder.HasIndex(x => x.InterviewId).IsUnique();
+        builder.HasIndex(x => new { x.InterviewId, x.RequestedOnUtc });
+        builder.HasIndex(x => x.InterviewId)
+            .IsUnique()
+            .HasFilter($"status = {(int)FeedbackStatus.Pending}");
         builder.HasIndex(x => x.UserId);
     }
 }

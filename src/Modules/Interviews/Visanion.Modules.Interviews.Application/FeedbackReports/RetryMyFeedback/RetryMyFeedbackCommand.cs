@@ -20,7 +20,7 @@ internal sealed class RetryMyFeedbackCommandHandler(
 {
     public async Task<Result> Handle(RetryMyFeedbackCommand request, CancellationToken cancellationToken)
     {
-        var report = await feedbackReports.GetByInterviewIdAsync(request.InterviewId, cancellationToken);
+        var report = await feedbackReports.GetLatestByInterviewIdAsync(request.InterviewId, cancellationToken);
         if (report is null || !report.IsOwnedBy(currentUser.UserId))
         {
             return Result.Failure(FeedbackReportErrors.NotFound);

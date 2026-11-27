@@ -9,4 +9,6 @@ public interface IPromptVersionRepository
     Task<int> GetLastVersionNumberAsync(PromptPurpose purpose, Guid visaTypeId, CancellationToken cancellationToken = default);
 
     void Insert(PromptVersion promptVersion);
+
+    void Remove(PromptVersion promptVersion);
 }

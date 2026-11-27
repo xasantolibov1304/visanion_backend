@@ -76,6 +76,21 @@ public class GenerateFeedbackCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WithAnEarlierReport_WritesOnlyThePendingOne()
+    {
+        _report.Fail(FeedbackReportErrors.ModelOutputInvalid.Code, _clock.UtcNow);
+        var regenerated = FeedbackReport.Request(_interview, _clock.UtcNow.AddDays(1), Guid.NewGuid());
+        _feedbackReports.Insert(regenerated);
+
+        var result = await Handle();
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(FeedbackStatus.Ready, regenerated.Status);
+        Assert.Equal(FeedbackStatus.Failed, _report.Status);
+        Assert.Single(_model.Requests);
+    }
+
+    [Fact]
     public async Task Handle_WhenTheFirstOutputIsInvalid_AsksOnceMore()
     {
         var model = new SequencedLanguageModel(Reply("not json"), Reply(FeedbackJson.Valid));

@@ -50,6 +50,9 @@ public sealed class PromptVersion
         return Result.Success();
     }
 
+    public Result EnsureDeletable() =>
+        Status == PromptVersionStatus.Draft ? Result.Success() : Result.Failure(PromptVersionErrors.NotDeletable);
+
     public Result Activate(DateTime utcNow)
     {
         if (Status == PromptVersionStatus.Active)

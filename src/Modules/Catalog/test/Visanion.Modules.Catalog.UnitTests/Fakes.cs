@@ -114,6 +114,8 @@ internal sealed class FakePromptVersionRepository : IPromptVersionRepository
         Task.FromResult(_versions.SingleOrDefault(version =>
             version.Purpose == purpose && version.VisaTypeId == visaTypeId && version.Status == PromptVersionStatus.Active));
 
+    public void Remove(PromptVersion promptVersion) => _versions.Remove(promptVersion);
+
     public Task<int> GetLastVersionNumberAsync(PromptPurpose purpose, Guid visaTypeId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_versions
             .Where(version => version.Purpose == purpose && version.VisaTypeId == visaTypeId)

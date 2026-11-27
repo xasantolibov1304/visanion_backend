@@ -28,8 +28,8 @@ internal sealed class GenerateFeedbackCommandHandler(
 
     public async Task<Result> Handle(GenerateFeedbackCommand request, CancellationToken cancellationToken)
     {
-        var report = await feedbackReports.GetByInterviewIdAsync(request.InterviewId, cancellationToken);
-        if (report is null || !report.IsPending)
+        var report = await feedbackReports.GetPendingByInterviewIdAsync(request.InterviewId, cancellationToken);
+        if (report is null)
         {
             return Result.Success();
         }

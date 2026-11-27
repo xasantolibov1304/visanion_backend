@@ -20,6 +20,7 @@ public sealed class FeedbackReport
     public RiskLevel? RiskLevel { get; set; }
     public string? Summary { get; set; }
     public string? FailureCode { get; set; }
+    public Guid? RequestedByUserId { get; set; }
     public int AttemptCount { get; set; }
     public IReadOnlyCollection<FeedbackCriterion> Criteria => _criteria;
     public IReadOnlyCollection<AnswerReview> AnswerReviews => _answerReviews;
@@ -28,7 +29,7 @@ public sealed class FeedbackReport
 
     public bool IsPending => Status == FeedbackStatus.Pending;
 
-    public static FeedbackReport Request(Interview interview, DateTime utcNow) =>
+    public static FeedbackReport Request(Interview interview, DateTime utcNow, Guid? requestedByUserId = null) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -36,6 +37,7 @@ public sealed class FeedbackReport
             UserId = interview.UserId,
             Language = interview.FeedbackLanguage,
             Status = FeedbackStatus.Pending,
+            RequestedByUserId = requestedByUserId,
             RequestedOnUtc = utcNow
         };
 
