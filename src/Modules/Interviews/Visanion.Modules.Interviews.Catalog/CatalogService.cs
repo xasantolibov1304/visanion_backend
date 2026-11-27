@@ -1,0 +1,50 @@
+namespace Visanion.Modules.Interviews.Catalog;
+
+using MediatR;
+using Visanion.Common.Domain;
+using Visanion.Modules.Catalog.Application.PromptVersions.GetActivePrompt;
+using Visanion.Modules.Catalog.Application.PromptVersions.GetPromptVersion;
+using Visanion.Modules.Catalog.Application.Questions.GetVisaTypeQuestions;
+using Visanion.Modules.Catalog.Domain.PromptVersions;
+using Visanion.Modules.Interviews.Application.Abstractions.Catalog;
+
+public sealed class CatalogService(ISender sender) : ICatalogService
+{
+    public async Task<Result<ConsulPrompt>> GetActiveConsulPromptAsync(
+        string countryCode,
+        string visaTypeCode,
+        CancellationToken cancellationToken = default)
+    {
+        var prompt = await sender.Send(
+            new GetActivePromptQuery(PromptPurpose.InterviewConsul, countryCode, visaTypeCode),
+            cancellationToken);
+
+        return prompt.IsSuccess
+            ? new ConsulPrompt(prompt.Data.Id, prompt.Data.Text)
+            : Result.Failure<ConsulPrompt>(prompt.Error);
+    }
+
+    public async Task<Result<ConsulPrompt>> GetPromptAsync(Guid promptVersionId, CancellationToken cancellationToken = default)
+    {
+        var prompt = await sender.Send(new GetPromptVersionQuery(promptVersionId), cancellationToken);
+
+        return prompt.IsSuccess
+            ? new ConsulPrompt(prompt.Data.Id, prompt.Data.Text)
+            : Result.Failure<ConsulPrompt>(prompt.Error);
+    }
+
+    public async Task<Result<IReadOnlyList<string>>> GetQuestionsAsync(
+        string countryCode,
+        string visaTypeCode,
+        string language,
+        CancellationToken cancellationToken = default)
+    {
+        var questions = await sender.Send(
+            new GetVisaTypeQuestionsQuery(countryCode, visaTypeCode, language),
+            cancellationToken);
+
+        return questions.IsSuccess
+            ? Result.Success<IReadOnlyList<string>>([.. questions.Data.Select(question => question.Text)])
+            : Result.Failure<IReadOnlyList<string>>(questions.Error);
+    }
+}

@@ -2,6 +2,7 @@ namespace Visanion.Api.Extensions;
 
 using Microsoft.EntityFrameworkCore;
 using Visanion.Modules.Catalog.Infrastructure.Database;
+using Visanion.Modules.Interviews.Infrastructure.Database;
 using Visanion.Modules.Users.Infrastructure.Database;
 
 internal static class MigrationExtensions
@@ -19,6 +20,7 @@ internal static class MigrationExtensions
 
         await ApplyMigrationAsync<UsersDbContext>(scope);
         await ApplyMigrationAsync<CatalogDbContext>(scope);
+        await ApplyMigrationAsync<InterviewsDbContext>(scope);
     }
 
     private static async Task ApplyMigrationAsync<TDbContext>(AsyncServiceScope scope)

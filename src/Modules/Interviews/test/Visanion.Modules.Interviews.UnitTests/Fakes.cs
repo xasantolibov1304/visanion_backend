@@ -1,0 +1,194 @@
+namespace Visanion.Modules.Interviews.UnitTests;
+
+using System.Runtime.CompilerServices;
+using Microsoft.Extensions.Options;
+using Visanion.Common.Application.Ai;
+using Visanion.Common.Application.EventBus;
+using Visanion.Common.Domain;
+using Visanion.Modules.Interviews.Application.Abstractions.Authentication;
+using Visanion.Modules.Interviews.Application.Abstractions.Billing;
+using Visanion.Modules.Interviews.Application.Abstractions.Catalog;
+using Visanion.Modules.Interviews.Application.Abstractions.Data;
+using Visanion.Modules.Interviews.Application.Abstractions.Events;
+using Visanion.Modules.Interviews.Application.Abstractions.Users;
+using Visanion.Modules.Interviews.Application.Interviews;
+using Visanion.Modules.Interviews.Domain.Interviews;
+
+internal static class TestData
+{
+    public static readonly DateTime StartedOnUtc = new(2026, 1, 1, 8, 0, 0, DateTimeKind.Utc);
+    public static readonly Guid PromptVersionId = Guid.NewGuid();
+
+    public static IOptions<InterviewOptions> Options(int maxTurns = 3) =>
+        Microsoft.Extensions.Options.Options.Create(new InterviewOptions { MaxTurns = maxTurns, ReplyMaxOutputTokens = 300 });
+
+    public static async Task<List<T>> ToListAsync<T>(IAsyncEnumerable<T> items)
+    {
+        List<T> list = [];
+        await foreach (var item in items)
+        {
+            list.Add(item);
+        }
+
+        return list;
+    }
+}
+
+internal sealed class FakeCurrentUser : ICurrentUser
+{
+    public Guid UserId { get; set; } = Guid.NewGuid();
+}
+
+internal sealed class FakeUnitOfWork : IUnitOfWork
+{
+    public int SaveCount { get; private set; }
+
+    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        SaveCount++;
+        return Task.FromResult(0);
+    }
+}
+
+internal sealed class FakeEventOutbox(FakeUnitOfWork unitOfWork) : IEventOutbox
+{
+    private readonly List<IIntegrationEvent> _events = [];
+
+    public IReadOnlyCollection<IIntegrationEvent> Events => _events;
+
+    public void Add(IIntegrationEvent integrationEvent)
+    {
+        if (unitOfWork.SaveCount > 0)
+        {
+            throw new InvalidOperationException("Integration events must be added before saving");
+        }
+
+        _events.Add(integrationEvent);
+    }
+}
+
+internal sealed class FakeInterviewRepository : IInterviewRepository
+{
+    private readonly List<Interview> _interviews = [];
+
+    public IReadOnlyCollection<Interview> Interviews => _interviews;
+
+    public Interview AddInProgress(Guid userId, int maxTurns = 3, bool firstQuestionAsked = true)
+    {
+        var interview = Interview.StartWithAi(
+            userId,
+            "US",
+            "F-1",
+            "en",
+            InterviewDifficulty.Normal,
+            TestData.PromptVersionId,
+            maxTurns,
+            TestData.StartedOnUtc);
+
+        if (firstQuestionAsked)
+        {
+            interview.AskQuestion(interview.CurrentTurn.Id, "Why do you want to study in the US?", TestData.StartedOnUtc);
+        }
+
+        _interviews.Add(interview);
+        return interview;
+    }
+
+    public Task<Interview?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_interviews.SingleOrDefault(interview => interview.Id == id));
+
+    public void Insert(Interview interview) => _interviews.Add(interview);
+}
+
+internal sealed class FakeUsersService : IUsersService
+{
+    public Dictionary<Guid, ApplicantProfile> Profiles { get; } = [];
+
+    public ApplicantProfile AddProfile(Guid userId, bool hasConsent = true)
+    {
+        var profile = new ApplicantProfile(
+            "UZ",
+            hasConsent,
+            new ApplicantOnboarding("Submitted", "Scheduled", new DateOnly(2026, 2, 10), ["I20"], "FirstTime", null, null, "Intermediate", ["Nervousness"]));
+
+        Profiles[userId] = profile;
+        return profile;
+    }
+
+    public Task<Result<ApplicantProfile>> GetApplicantProfileAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Profiles.TryGetValue(userId, out var profile)
+            ? Result.Success(profile)
+            : Result.Failure<ApplicantProfile>(Error.NotFound("User.NotFound", "Not found", "Topilmadi", "Не найдено")));
+}
+
+internal sealed class FakeCatalogService : ICatalogService
+{
+    public bool IsVisaTypeAvailable { get; set; } = true;
+
+    public string PromptText { get; set; } = "Consul for {{visa_type}}. Profile:\n{{profile}}\nQuestions:\n{{questions}}";
+
+    public Task<Result<ConsulPrompt>> GetActiveConsulPromptAsync(
+        string countryCode,
+        string visaTypeCode,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Prompt());
+
+    public Task<Result<ConsulPrompt>> GetPromptAsync(Guid promptVersionId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Prompt());
+
+    public Task<Result<IReadOnlyList<string>>> GetQuestionsAsync(
+        string countryCode,
+        string visaTypeCode,
+        string language,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(IsVisaTypeAvailable
+            ? Result.Success<IReadOnlyList<string>>(["What will you study?", "Who pays for your studies?"])
+            : Result.Failure<IReadOnlyList<string>>(Unavailable));
+
+    private static readonly Error Unavailable = Error.NotFound("VisaType.NotFound", "Not found", "Topilmadi", "Не найдено");
+
+    private Result<ConsulPrompt> Prompt() =>
+        IsVisaTypeAvailable
+            ? new ConsulPrompt(TestData.PromptVersionId, PromptText)
+            : Result.Failure<ConsulPrompt>(Unavailable);
+}
+
+internal sealed class FakeBillingService : IBillingService
+{
+    public InterviewAllowance Allowance { get; set; } = new(true, 2);
+
+    public Task<Result<InterviewAllowance>> GetInterviewAllowanceAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Success(Allowance));
+}
+
+internal sealed class FakeLanguageModel : ILanguageModel
+{
+    public static readonly ModelUsage Usage = new("fake-model", 120, 15, 80, 0);
+
+    private readonly List<ModelRequest> _requests = [];
+
+    public IReadOnlyCollection<ModelRequest> Requests => _requests;
+
+    public List<ModelChunk> Script { get; set; } =
+    [
+        ModelChunk.Text("Who will "),
+        ModelChunk.Text("pay for your studies?"),
+        ModelChunk.Completed(Usage)
+    ];
+
+    public Task<Result<ModelReply>> CompleteAsync(ModelRequest request, CancellationToken cancellationToken = default) =>
+        ModelReplies.CollectAsync(StreamAsync(request, cancellationToken), cancellationToken);
+
+    public async IAsyncEnumerable<ModelChunk> StreamAsync(
+        ModelRequest request,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        _requests.Add(request);
+
+        foreach (var chunk in Script)
+        {
+            await Task.Yield();
+            yield return chunk;
+        }
+    }
+}

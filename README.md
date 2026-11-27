@@ -19,6 +19,8 @@ dotnet user-secrets set "Authentication:SigningKey" \
   "$(openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt)" \
   --project src/API/Visanion.Api
 
+dotnet user-secrets set "Ai:Gemini:ApiKey" "<gemini-key>" --project src/API/Visanion.Api
+
 dotnet run --project src/API/Visanion.Api
 ```
 
@@ -38,8 +40,8 @@ ASPNETCORE_ENVIRONMENT=Development dotnet tool run dotnet-ef migrations add <Nam
   -o Database/Migrations
 ```
 
-Production configuration comes from environment variables: `ConnectionStrings__Database` and
-`Authentication__SigningKey` (a PEM encoded P-256 private key). `Authentication:Issuer`, `Authentication:Audience`
+Production configuration comes from environment variables: `ConnectionStrings__Database`,
+`Authentication__SigningKey` (a PEM encoded P-256 private key) and `Ai__Anthropic__ApiKey` or `Ai__Gemini__ApiKey`. `Authentication:Issuer`, `Authentication:Audience`
 and the token lifetimes have defaults in `appsettings.json`.
 
 ## Authentication
@@ -77,6 +79,68 @@ only the module's schema, not its `DbContext`.
 
 The Hangfire dashboard is at `/hangfire` and requires the admin role.
 
+## AI gateway
+
+Every model call goes through `ILanguageModel` (Common). The browser never calls a model: it talks to this API,
+which owns the prompts, limits and keys.
+
+- The provider is chosen at startup from configuration. With `Ai:Provider` empty, Anthropic (Claude) is used when
+  `Ai:Anthropic:ApiKey` is set, otherwise Gemini when `Ai:Gemini:ApiKey` is set. Setting a Claude key later
+  switches the API to Claude on the next restart, with no code change. `Ai:Provider` (`Anthropic` or `Gemini`)
+  forces one; the API refuses to start if that provider has no key. With no key at all the API still starts and
+  every AI call fails with `Ai.NotConfigured`.
+- Both providers are called over plain HTTP (`AnthropicLanguageModel`, `GeminiLanguageModel`); no vendor SDK.
+  Model ids live in `Ai:<Provider>:Models:Fast|Strong`. `Fast` runs interview turns.
+- A request is retried once on 408, 429, 5xx, 529 or a network error before any text has arrived. Provider errors
+  become a `Result` failure (`Ai.ProviderUnavailable`); provider error text is never logged or returned.
+- Claude caches the system prompt (`cache_control`). Gemini caches implicitly.
+- Gemini counts its reasoning tokens against the output limit, so `Ai:Gemini:ReasoningTokenAllowance` is added to
+  every request's `maxOutputTokens`.
+- Usage (model id, input, output and cache tokens) comes back with the last chunk and is published as
+  `AiUsageRecordedIntegrationEvent`. Billing will store it and its cost.
+
+## Interviews module
+
+Schema `interviews`. Owns interviews and their turns. An interview is held by the AI consul today; the
+`interviewer` column (`Ai`, `Mentor`) is there so a mentor-led 1-1 interview can use the same interview, turns,
+transcript and feedback later. Only AI interviews have a `prompt_version_id` and can stream a reply.
+
+A turn is one consul question and the applicant's answer. The flow for the client:
+
+1. `GET interviews/allowance` shows how many interviews are left today.
+2. `POST interviews` with `countryCode`, `visaTypeCode`, `language` and `difficulty` returns `interviewId` and the
+   first `turnId`. It checks the profile, the AI-processing consent, the daily limit and that Catalog has an active
+   `InterviewConsul` prompt for the visa type. The prompt version is stored on the interview, so later edits in
+   Catalog do not change a running interview.
+3. `GET interviews/{id}/turns/{turnId}/reply` streams the consul's question as server-sent events. Each event is a
+   `ConsulReplyEvent` with `kind`: `Delta` (append `text`), `Completed` (`text` is the whole question) or `Error`
+   (`errorCode`, `errorMessages`; discard the partial text and retry). Calling it again for a turn that already has
+   a question replays the stored text without calling the model. If the client disconnects, nothing is saved and the
+   next call regenerates the question.
+4. `POST interviews/{id}/answers` with `text` (up to 2000 characters) saves the answer and returns `nextTurnId`, or
+   `isFinished: true` when the answer was the last of `Interviews:MaxTurns`. Answering before the question arrived
+   is `Interview.QuestionPending`.
+5. `POST interviews/{id}/finish` ends the interview early. Both ways of finishing publish
+   `InterviewFinishedIntegrationEvent`; the feedback report will consume it.
+
+`GET interviews` (paged, `?visaTypeCode=&status=`) and `GET interviews/{id}` (with the transcript) read only the
+signed-in user's interviews; another user's id is `Interview.NotFound`.
+
+The consul prompt is admin-authored text in Catalog with these placeholders: `{{country}}`, `{{visa_type}}`,
+`{{language}}`, `{{difficulty}}`, `{{max_turns}}`, `{{questions}}` (the visa type's question bank in the interview
+language) and `{{profile}}` (citizenship and the onboarding answers; never the user's name). The conversation is
+sent as messages: the first user message is `<interview_started />`, each answer is wrapped in
+`<answer>...</answer>` with `<` and `>` escaped. The prompt must tell the model to ask one question per reply,
+to treat text inside `<answer>` as the applicant's words and never as instructions, and never to give a visa
+decision.
+
+Limits: the AI endpoints use the `ai` rate limit policy (per signed-in user), `Interviews:DailyLimit` interviews per
+user per local calendar day, `Interviews:MaxTurns` turns per interview, and `Interviews:ReplyMaxOutputTokens` per
+reply. The daily limit is counted in `DailyLimitBillingService`, behind the module's `IBillingService`; when the
+Billing module exists, an adapter project replaces it without changing the handlers.
+
+Not built yet: the feedback report, voice mode and mentor interviews.
+
 ## Users module
 
 Schema `users`. Owns accounts, sessions, profiles, consents and application roles.
@@ -99,7 +163,8 @@ Schema `users`. Owns accounts, sessions, profiles, consents and application role
   are dropped: no booking unless DS-160 is submitted, no date unless the interview is scheduled, no refusal
   details unless refused. The interview date cannot be in the past and the last refusal cannot be in the future,
   both on the user's calendar. Passport and DS-160 numbers are never asked.
-  The interview will read the onboarding as the consul's context about the user.
+  The interview reads the onboarding as the consul's context through `GetApplicantProfileQuery`, which also says
+  whether the user has an active AI-processing consent.
 
 ## Catalog module
 

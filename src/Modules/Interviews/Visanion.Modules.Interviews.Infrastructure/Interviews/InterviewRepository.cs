@@ -1,0 +1,15 @@
+namespace Visanion.Modules.Interviews.Infrastructure.Interviews;
+
+using Microsoft.EntityFrameworkCore;
+using Visanion.Modules.Interviews.Domain.Interviews;
+using Visanion.Modules.Interviews.Infrastructure.Database;
+
+internal sealed class InterviewRepository(InterviewsDbContext dbContext) : IInterviewRepository
+{
+    public async Task<Interview?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await dbContext.Interviews
+            .Include(x => x.Turns)
+            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+    public void Insert(Interview interview) => dbContext.Interviews.Add(interview);
+}

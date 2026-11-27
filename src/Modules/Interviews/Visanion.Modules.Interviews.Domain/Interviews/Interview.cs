@@ -1,0 +1,126 @@
+namespace Visanion.Modules.Interviews.Domain.Interviews;
+
+using Visanion.Common.Domain;
+using Visanion.Modules.Interviews.Domain.InterviewTurns;
+
+public sealed class Interview
+{
+    private readonly List<InterviewTurn> _turns = [];
+
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public string CountryCode { get; set; } = string.Empty;
+    public string VisaTypeCode { get; set; } = string.Empty;
+    public string Language { get; set; } = string.Empty;
+    public InterviewDifficulty Difficulty { get; set; }
+    public InterviewerKind Interviewer { get; set; }
+    public Guid? PromptVersionId { get; set; }
+    public int MaxTurns { get; set; }
+    public InterviewStatus Status { get; set; }
+    public IReadOnlyCollection<InterviewTurn> Turns => _turns;
+    public DateTime StartedOnUtc { get; set; }
+    public DateTime? FinishedOnUtc { get; set; }
+
+    public bool IsInProgress => Status == InterviewStatus.InProgress;
+
+    public InterviewTurn CurrentTurn => _turns.MaxBy(turn => turn.Number)
+                                        ?? throw new InvalidOperationException("An interview always has a turn");
+
+    public static Interview StartWithAi(
+        Guid userId,
+        string countryCode,
+        string visaTypeCode,
+        string language,
+        InterviewDifficulty difficulty,
+        Guid promptVersionId,
+        int maxTurns,
+        DateTime utcNow)
+    {
+        var interview = new Interview
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            CountryCode = countryCode,
+            VisaTypeCode = visaTypeCode,
+            Language = language,
+            Difficulty = difficulty,
+            Interviewer = InterviewerKind.Ai,
+            PromptVersionId = promptVersionId,
+            MaxTurns = maxTurns,
+            Status = InterviewStatus.InProgress,
+            StartedOnUtc = utcNow
+        };
+
+        interview._turns.Add(InterviewTurn.Open(interview.Id, 1, utcNow));
+
+        return interview;
+    }
+
+    public bool IsOwnedBy(Guid userId) => UserId == userId;
+
+    public InterviewTurn? FindTurn(Guid turnId) => _turns.Find(turn => turn.Id == turnId);
+
+    public IReadOnlyList<InterviewTurn> TurnsBefore(InterviewTurn turn) =>
+        [.. _turns.Where(other => other.Number < turn.Number).OrderBy(other => other.Number)];
+
+    public Result AskQuestion(Guid turnId, string question, DateTime utcNow)
+    {
+        var turn = FindTurn(turnId);
+        if (turn is null)
+        {
+            return Result.Failure(InterviewErrors.TurnNotFound);
+        }
+
+        if (!IsInProgress)
+        {
+            return Result.Failure(InterviewErrors.AlreadyFinished);
+        }
+
+        if (turn.IsAsked)
+        {
+            return Result.Failure(InterviewErrors.TurnAlreadyAsked);
+        }
+
+        turn.RecordQuestion(question, utcNow);
+
+        return Result.Success();
+    }
+
+    public Result SubmitAnswer(string answer, DateTime utcNow)
+    {
+        if (!IsInProgress)
+        {
+            return Result.Failure(InterviewErrors.AlreadyFinished);
+        }
+
+        var turn = CurrentTurn;
+        if (!turn.IsAsked)
+        {
+            return Result.Failure(InterviewErrors.QuestionPending);
+        }
+
+        turn.RecordAnswer(answer, utcNow);
+
+        if (turn.Number >= MaxTurns)
+        {
+            return Finish(utcNow);
+        }
+
+        _turns.Add(InterviewTurn.Open(Id, turn.Number + 1, utcNow));
+
+        return Result.Success();
+    }
+
+    public Result Finish(DateTime utcNow)
+    {
+        if (!IsInProgress)
+        {
+            return Result.Failure(InterviewErrors.AlreadyFinished);
+        }
+
+        Status = InterviewStatus.Finished;
+        FinishedOnUtc = utcNow;
+
+        return Result.Success();
+    }
+}

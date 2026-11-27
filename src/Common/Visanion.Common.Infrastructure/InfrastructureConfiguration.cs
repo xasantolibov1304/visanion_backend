@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Visanion.Common.Application.Clock;
 using Visanion.Common.Application.Data;
+using Visanion.Common.Infrastructure.Ai;
 using Visanion.Common.Infrastructure.Clock;
 using Visanion.Common.Infrastructure.Data;
 using Visanion.Common.Infrastructure.EventBus;
@@ -47,6 +48,8 @@ public static class InfrastructureConfiguration
                 new PostgreSqlStorageOptions { SchemaName = HangfireSchema }));
 
         services.AddHangfireServer();
+
+        services.AddLanguageModel(configuration);
 
         return services;
     }

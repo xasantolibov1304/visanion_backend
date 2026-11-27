@@ -148,4 +148,6 @@ internal sealed class FakeTimeZoneContext : ITimeZoneContext
     public DateOnly Today() => TodayDate;
 
     public DateTime ToLocal(DateTime utcDateTime) => utcDateTime;
+
+    public DateTime StartOfTodayUtc() => TodayDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 }

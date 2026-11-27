@@ -1,0 +1,12 @@
+namespace Visanion.Modules.Interviews.Application.Interviews;
+
+public sealed class InterviewOptions
+{
+    public const string SectionName = "Interviews";
+
+    public int MaxTurns { get; init; } = 10;
+
+    public int DailyLimit { get; init; } = 3;
+
+    public int ReplyMaxOutputTokens { get; init; } = 400;
+}

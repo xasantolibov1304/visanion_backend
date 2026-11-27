@@ -32,6 +32,19 @@
     <Project Path="src/Modules/Catalog/test/Visanion.Modules.Catalog.ArchitectureTests/Visanion.Modules.Catalog.ArchitectureTests.csproj" />
     <Project Path="src/Modules/Catalog/test/Visanion.Modules.Catalog.UnitTests/Visanion.Modules.Catalog.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Interviews/">
+    <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Application/Visanion.Modules.Interviews.Application.csproj" />
+    <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Catalog/Visanion.Modules.Interviews.Catalog.csproj" />
+    <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Domain/Visanion.Modules.Interviews.Domain.csproj" />
+    <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Infrastructure/Visanion.Modules.Interviews.Infrastructure.csproj" />
+    <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.IntegrationEvents/Visanion.Modules.Interviews.IntegrationEvents.csproj" />
+    <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Presentation/Visanion.Modules.Interviews.Presentation.csproj" />
+    <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Users/Visanion.Modules.Interviews.Users.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Interviews/test/">
+    <Project Path="src/Modules/Interviews/test/Visanion.Modules.Interviews.ArchitectureTests/Visanion.Modules.Interviews.ArchitectureTests.csproj" />
+    <Project Path="src/Modules/Interviews/test/Visanion.Modules.Interviews.UnitTests/Visanion.Modules.Interviews.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Users/">
     <Project Path="src/Modules/Users/Visanion.Modules.Users.Application/Visanion.Modules.Users.Application.csproj" />
     <Project Path="src/Modules/Users/Visanion.Modules.Users.Catalog/Visanion.Modules.Users.Catalog.csproj" />

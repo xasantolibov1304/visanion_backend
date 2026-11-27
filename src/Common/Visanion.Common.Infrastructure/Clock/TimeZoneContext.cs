@@ -13,6 +13,13 @@ internal sealed class TimeZoneContext(
     public DateTime ToLocal(DateTime utcDateTime) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utcDateTime, DateTimeKind.Utc), ResolveTimeZone());
 
+    public DateTime StartOfTodayUtc()
+    {
+        var localMidnight = DateTime.SpecifyKind(ToLocal(dateTimeProvider.UtcNow).Date, DateTimeKind.Unspecified);
+
+        return TimeZoneInfo.ConvertTimeToUtc(localMidnight, ResolveTimeZone());
+    }
+
     private TimeZoneInfo ResolveTimeZone() =>
         httpContextAccessor.HttpContext?.User.GetTimeZoneId() is { } timeZoneId
         && TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out var timeZone)

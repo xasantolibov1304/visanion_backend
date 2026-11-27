@@ -33,7 +33,7 @@ Product boundaries that code must respect everywhere:
 - accounts with **ASP.NET Core Identity** (email and password) in the Users module; this API issues and validates
   its own JWT access tokens (ES256) and rotating refresh tokens; role-based policies
 - Hangfire for background and recurring jobs (PostgreSQL storage, `hangfire` schema)
-- Claude (Anthropic API) behind `ILanguageModel` (section 10)
+- Claude (Anthropic API) or Gemini behind `ILanguageModel`, chosen by which key is configured (section 10)
 - S3-compatible object storage (MinIO locally) behind `IFileStorage`
 - xUnit + hand-written fakes for unit tests, NetArchTest for architecture tests
 - `SonarAnalyzer.CSharp` on every project, `Nullable` and `ImplicitUsings` enabled (`Directory.Build.props`)
@@ -872,7 +872,7 @@ A new module must be present in:
 **Never put a paid or rate-limited outside call behind a public endpoint**: every endpoint that reaches Claude,
 speech services or storage requires a signed-in user, including the free trial interview.
 
-Secrets (`Ai:Anthropic:ApiKey`, `Authentication:SigningKey`, the S3 keys, payment provider keys, the database password) come from environment
+Secrets (`Ai:Anthropic:ApiKey`, `Ai:Gemini:ApiKey`, `Authentication:SigningKey`, the S3 keys, payment provider keys, the database password) come from environment
 variables or user secrets, never from a committed `appsettings*.json`.
 
 No business logic in the host.
@@ -954,7 +954,8 @@ local midnight.
 ### 10.1 One gateway
 
 All model calls go through `Common.Application.Ai.ILanguageModel`. Only `Common.Infrastructure/Ai/AnthropicLanguageModel`
-knows the Anthropic SDK or HTTP API. Modules never reference the SDK.
+and `GeminiLanguageModel` know a provider's HTTP API. Modules never reference a provider. The provider is selected at
+startup: `Ai:Provider` when set, otherwise Anthropic if `Ai:Anthropic:ApiKey` is set, otherwise Gemini.
 
 ```csharp
 namespace Visanion.Common.Application.Ai;
@@ -995,7 +996,7 @@ public enum ModelTier
 }
 ```
 
-- **Model ids live in configuration** (`Ai:Models:Fast`, `Ai:Models:Strong`), never in code.
+- **Model ids live in configuration** (`Ai:<Provider>:Models:Fast`, `Ai:<Provider>:Models:Strong`), never in code.
 - `Fast` runs interview turns; `Strong` writes feedback reports and reads documents.
 - The gateway enables prompt caching for the system prompt and the profile context, applies a timeout and one
   retry on transient errors, and returns a `Result` failure instead of throwing on provider errors.
@@ -1471,7 +1472,7 @@ A "quick fix" still goes in the right module, layer and abstraction.
 - saving more than once per handler; adding outbox events, notifications or audit after `SaveChangesAsync`
 - string-concatenated SQL values
 - a mocking library in tests; unit tests that call a real model or service
-- prompt text or model ids in C#; the Anthropic SDK outside `Common.Infrastructure`
+- prompt text or model ids in C#; a provider SDK or HTTP API outside `Common.Infrastructure`
 - user text or document content in a system prompt
 - a visa verdict ("approved", "refused") anywhere in the API
 - personal data in logs, events, audit entries or error messages; full passport numbers anywhere

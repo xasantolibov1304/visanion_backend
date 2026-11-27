@@ -1,6 +1,7 @@
 namespace Visanion.Api.Extensions;
 
 using System.Threading.RateLimiting;
+using Visanion.Common.Infrastructure.Authentication;
 using Visanion.Common.Presentation.RateLimiting;
 
 internal static class RateLimitingExtensions
@@ -23,13 +24,16 @@ internal static class RateLimitingExtensions
             {
                 options.AddPolicy(policy, httpContext =>
                     RateLimitPartition.GetFixedWindowLimiter(
-                        httpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty,
+                        PartitionKey(httpContext),
                         _ => limit.ToOptions()));
             }
         });
 
         return services;
     }
+
+    private static string PartitionKey(HttpContext httpContext) =>
+        httpContext.User.GetUserId()?.ToString() ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
 
     private sealed record FixedWindowLimit(int PermitLimit, int WindowSeconds)
     {
