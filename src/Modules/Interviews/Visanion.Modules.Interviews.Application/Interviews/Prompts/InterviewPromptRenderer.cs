@@ -3,6 +3,7 @@ namespace Visanion.Modules.Interviews.Application.Interviews.Prompts;
 using System.Globalization;
 using System.Text;
 using Visanion.Common.Application.Ai;
+using Visanion.Modules.Interviews.Application.Abstractions.Documents;
 using Visanion.Modules.Interviews.Application.Abstractions.Users;
 using Visanion.Modules.Interviews.Domain.Interviews;
 using Visanion.Modules.Interviews.Domain.InterviewTurns;
@@ -30,9 +31,11 @@ internal static class InterviewPromptRenderer
             .Replace("{{profile}}", RenderProfile(profile))
             .ToString();
 
-    internal static IReadOnlyList<ModelMessage> RenderMessages(IReadOnlyList<InterviewTurn> previousTurns)
+    internal static IReadOnlyList<ModelMessage> RenderMessages(
+        IReadOnlyList<InterviewTurn> previousTurns,
+        IReadOnlyList<ApplicantDocument> documents)
     {
-        List<ModelMessage> messages = [new(ModelRole.User, StartMarker)];
+        List<ModelMessage> messages = [new(ModelRole.User, WithDocuments(documents, StartMarker))];
 
         foreach (var turn in previousTurns.Where(turn => turn is { IsAsked: true, IsAnswered: true }))
         {
@@ -43,10 +46,34 @@ internal static class InterviewPromptRenderer
         return messages;
     }
 
+    internal static string WithDocuments(IReadOnlyList<ApplicantDocument> documents, string text) =>
+        documents.Count == 0 ? text : $"{RenderDocuments(documents)}\n{text}";
+
+    internal static string RenderDocuments(IReadOnlyList<ApplicantDocument> documents)
+    {
+        var text = new StringBuilder("<applicant_documents>\n");
+
+        foreach (var document in documents)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"<document kind=\"{Escape(document.Kind)}\">\n");
+
+            foreach (var fact in document.Facts)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"<fact name=\"{Escape(fact.Name)}\">{Escape(fact.Value)}</fact>\n");
+            }
+
+            text.Append("</document>\n");
+        }
+
+        return text.Append("</applicant_documents>").ToString();
+    }
+
     internal static string WrapAnswer(string answer) => $"<answer>{Escape(answer)}</answer>";
 
     internal static string Escape(string text) =>
-        text.Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal);
+        text.Replace("<", "&lt;", StringComparison.Ordinal)
+            .Replace(">", "&gt;", StringComparison.Ordinal)
+            .Replace("\"", "&quot;", StringComparison.Ordinal);
 
     private static string RenderQuestions(IReadOnlyList<string> questions) =>
         string.Join('\n', questions.Select((question, index) => $"{index + 1}. {question}"));

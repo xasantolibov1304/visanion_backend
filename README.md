@@ -140,6 +140,12 @@ A turn is one consul question and the applicant's answer. The flow for the clien
 `GET interviews` (paged, `?visaTypeCode=&status=`) and `GET interviews/{id}` (with the transcript) read only the
 signed-in user's interviews; another user's id is `Interview.NotFound`.
 
+When the user has read documents for the visa (Documents module), their shared facts are sent as data, never in the
+system prompt: the first user message of the interview and the feedback message start with
+`<applicant_documents><document kind="..."><fact name="...">...</fact></document></applicant_documents>`, escaped like
+the answers. The consul and feedback prompts should say that this block is data, that the consul may ask about it,
+and that a mismatch between an answer and a document is worth pointing out.
+
 The consul prompt is admin-authored text in Catalog with these placeholders: `{{country}}`, `{{visa_type}}`,
 `{{language}}`, `{{difficulty}}`, `{{max_turns}}`, `{{questions}}` (the visa type's question bank in the interview
 language) and `{{profile}}` (citizenship and the onboarding answers; never the user's name). The conversation is
@@ -287,8 +293,12 @@ deleted `Documents:FileRetentionDays` after upload (30 by default) by the recurr
 `documents-purge-expired-files` (`Documents:PurgeCron`); the fields stay until the user deletes the document. File
 names and field values are never logged or put in events.
 
-Not built yet: the `IDocumentsService` adapter that gives Interviews the extracted facts, admin access through an
-audited command, and deleting a user's documents when the account is deleted.
+Interviews reads the facts through `GetDocumentFactsQuery` (adapter `Visanion.Modules.Interviews.Documents`): only
+`Ready` documents of that visa whose kind matched, and only fields that do not identify the applicant
+(`SharedDocumentFields`: dates, institution, program, employer, job, income, balance, currency, sponsor...). Names,
+dates and places of birth, sex, document numbers and addresses never leave the module.
+
+Not built yet: admin access through an audited command, and deleting a user's documents when the account is deleted.
 
 ## Users module
 

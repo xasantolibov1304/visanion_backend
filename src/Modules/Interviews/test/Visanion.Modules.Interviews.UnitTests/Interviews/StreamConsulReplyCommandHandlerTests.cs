@@ -1,6 +1,7 @@
 namespace Visanion.Modules.Interviews.UnitTests.Interviews;
 
 using Visanion.Common.Application.Ai;
+using Visanion.Modules.Interviews.Application.Abstractions.Documents;
 using Visanion.Common.Tests.Fakes;
 using Visanion.Modules.Interviews.Application.Interviews.Prompts;
 using Visanion.Modules.Interviews.Application.Interviews.StreamConsulReply;
@@ -14,6 +15,7 @@ public class StreamConsulReplyCommandHandlerTests
     private readonly FakeCurrentUser _currentUser = new();
     private readonly FakeUsersService _users = new();
     private readonly FakeCatalogService _catalog = new();
+    private readonly FakeDocumentsService _documents = new();
     private readonly FakeLanguageModel _model = new();
     private readonly FakeClock _clock = new();
     private readonly FakeEventOutbox _outbox;
@@ -59,6 +61,22 @@ public class StreamConsulReplyCommandHandlerTests
         Assert.Equal(InterviewPromptRenderer.StartMarker, request.Messages[0].Text);
         Assert.Equal("<answer>To study.</answer>", request.Messages[2].Text);
         Assert.DoesNotContain("To study.", request.SystemPrompt);
+    }
+
+    [Fact]
+    public async Task Handle_SendsTheDocumentFactsBeforeTheStartMarkerAndNotInTheSystemPrompt()
+    {
+        var interview = _interviews.AddInProgress(_currentUser.UserId, firstQuestionAsked: false);
+        _documents.Documents.Add(new ApplicantDocument("FinancialStatement", [new ApplicantDocumentFact("Balance", "25000")]));
+
+        await Stream(interview.Id, interview.CurrentTurn.Id);
+
+        var request = Assert.Single(_model.Requests);
+        Assert.Equal(
+            "<applicant_documents>\n<document kind=\"FinancialStatement\">\n<fact name=\"Balance\">25000</fact>\n</document>\n</applicant_documents>\n"
+            + InterviewPromptRenderer.StartMarker,
+            request.Messages[0].Text);
+        Assert.DoesNotContain("25000", request.SystemPrompt);
     }
 
     [Fact]
@@ -130,7 +148,7 @@ public class StreamConsulReplyCommandHandlerTests
             _unitOfWork,
             _interviews,
             _currentUser,
-            new ConsulRequestBuilder(_catalog, _users, TestData.Options()),
+            new ConsulRequestBuilder(_catalog, _users, _documents, TestData.Options()),
             _model,
             _outbox,
             _clock);

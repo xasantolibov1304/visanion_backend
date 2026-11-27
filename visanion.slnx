@@ -61,6 +61,7 @@
     <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Application/Visanion.Modules.Interviews.Application.csproj" />
     <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Billing/Visanion.Modules.Interviews.Billing.csproj" />
     <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Catalog/Visanion.Modules.Interviews.Catalog.csproj" />
+    <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Documents/Visanion.Modules.Interviews.Documents.csproj" />
     <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Domain/Visanion.Modules.Interviews.Domain.csproj" />
     <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Infrastructure/Visanion.Modules.Interviews.Infrastructure.csproj" />
     <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.IntegrationEvents/Visanion.Modules.Interviews.IntegrationEvents.csproj" />

@@ -9,6 +9,7 @@ using Visanion.Modules.Interviews.Application.Abstractions.Authentication;
 using Visanion.Modules.Interviews.Application.Abstractions.Billing;
 using Visanion.Modules.Interviews.Application.Abstractions.Catalog;
 using Visanion.Modules.Interviews.Application.Abstractions.Data;
+using Visanion.Modules.Interviews.Application.Abstractions.Documents;
 using Visanion.Modules.Interviews.Application.Abstractions.Events;
 using Visanion.Modules.Interviews.Application.Abstractions.Users;
 using Visanion.Modules.Interviews.Application.Interviews;
@@ -183,6 +184,18 @@ internal sealed class FakeBillingService : IBillingService
 
     public Task<Result<InterviewAllowance>> GetInterviewAllowanceAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Result.Success(Allowance));
+}
+
+internal sealed class FakeDocumentsService : IDocumentsService
+{
+    public List<ApplicantDocument> Documents { get; } = [];
+
+    public Task<IReadOnlyList<ApplicantDocument>> GetApplicantDocumentsAsync(
+        Guid userId,
+        string countryCode,
+        string visaTypeCode,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ApplicantDocument>>(Documents);
 }
 
 internal sealed class FakeLanguageModel : ILanguageModel

@@ -1,6 +1,7 @@
 namespace Visanion.Modules.Interviews.UnitTests.FeedbackReports;
 
 using Visanion.Common.Application.Ai;
+using Visanion.Modules.Interviews.Application.Abstractions.Documents;
 using Visanion.Common.Tests.Fakes;
 using Visanion.Modules.Interviews.Application.FeedbackReports.GenerateFeedback;
 using Visanion.Modules.Interviews.Application.FeedbackReports.Prompts;
@@ -15,6 +16,7 @@ public class GenerateFeedbackCommandHandlerTests
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeUsersService _users = new();
     private readonly FakeCatalogService _catalog = new();
+    private readonly FakeDocumentsService _documents = new();
     private readonly FakeLanguageModel _model = new();
     private readonly FakeClock _clock = new();
     private readonly FakeEventOutbox _outbox;
@@ -61,6 +63,19 @@ public class GenerateFeedbackCommandHandlerTests
         var transcript = Assert.Single(request.Messages).Text;
         Assert.Contains("<answer>To study data science.</answer>", transcript);
         Assert.Contains("<turn number=\"1\">", transcript);
+    }
+
+    [Fact]
+    public async Task Handle_SendsTheDocumentFactsWithTheTranscript()
+    {
+        _documents.Documents.Add(new ApplicantDocument("AdmissionLetter", [new ApplicantDocumentFact("ProgramName", "Data <Science>")]));
+
+        await Handle();
+
+        var text = Assert.Single(Assert.Single(_model.Requests).Messages).Text;
+        Assert.StartsWith("<applicant_documents>\n<document kind=\"AdmissionLetter\">", text);
+        Assert.Contains("<fact name=\"ProgramName\">Data &lt;Science&gt;</fact>", text);
+        Assert.Contains("<transcript>", text);
     }
 
     [Fact]
@@ -165,7 +180,7 @@ public class GenerateFeedbackCommandHandlerTests
             _unitOfWork,
             _feedbackReports,
             _interviews,
-            new FeedbackRequestBuilder(_catalog, _users, TestData.Options()),
+            new FeedbackRequestBuilder(_catalog, _users, _documents, TestData.Options()),
             model,
             _outbox,
             _clock,

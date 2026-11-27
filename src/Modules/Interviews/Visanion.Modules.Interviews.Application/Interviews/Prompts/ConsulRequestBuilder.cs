@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Visanion.Common.Application.Ai;
 using Visanion.Common.Domain;
 using Visanion.Modules.Interviews.Application.Abstractions.Catalog;
+using Visanion.Modules.Interviews.Application.Abstractions.Documents;
 using Visanion.Modules.Interviews.Application.Abstractions.Users;
 using Visanion.Modules.Interviews.Domain.Interviews;
 using Visanion.Modules.Interviews.Domain.InterviewTurns;
@@ -11,6 +12,7 @@ using Visanion.Modules.Interviews.Domain.InterviewTurns;
 public sealed class ConsulRequestBuilder(
     ICatalogService catalogService,
     IUsersService usersService,
+    IDocumentsService documentsService,
     IOptions<InterviewOptions> options)
 {
     public async Task<Result<ModelRequest>> BuildAsync(
@@ -46,10 +48,16 @@ public sealed class ConsulRequestBuilder(
             return Result.Failure<ModelRequest>(InterviewErrors.VisaTypeUnavailable);
         }
 
+        var documents = await documentsService.GetApplicantDocumentsAsync(
+            interview.UserId,
+            interview.CountryCode,
+            interview.VisaTypeCode,
+            cancellationToken);
+
         return new ModelRequest(
             ModelTier.Fast,
             InterviewPromptRenderer.RenderSystemPrompt(prompt.Data.Text, interview, profile.Data, questions.Data),
-            InterviewPromptRenderer.RenderMessages(interview.TurnsBefore(turn)),
+            InterviewPromptRenderer.RenderMessages(interview.TurnsBefore(turn), documents),
             options.Value.ReplyMaxOutputTokens);
     }
 }
