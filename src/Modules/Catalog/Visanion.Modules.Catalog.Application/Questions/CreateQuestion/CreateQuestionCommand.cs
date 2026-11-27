@@ -1,10 +1,10 @@
 namespace Visanion.Modules.Catalog.Application.Questions.CreateQuestion;
 
 using Visanion.Common.Application.Clock;
+using Visanion.Common.Application.Localization;
 using Visanion.Common.Application.Messaging;
 using Visanion.Common.Domain;
 using Visanion.Modules.Catalog.Application.Abstractions.Data;
-using Visanion.Modules.Catalog.Application.Translations;
 using Visanion.Modules.Catalog.Domain.Questions;
 using Visanion.Modules.Catalog.Domain.VisaTypes;
 

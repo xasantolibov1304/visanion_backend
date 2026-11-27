@@ -1,10 +1,10 @@
 namespace Visanion.Modules.Catalog.Application.Countries.CreateCountry;
 
 using Visanion.Common.Application.Clock;
+using Visanion.Common.Application.Localization;
 using Visanion.Common.Application.Messaging;
 using Visanion.Common.Domain;
 using Visanion.Modules.Catalog.Application.Abstractions.Data;
-using Visanion.Modules.Catalog.Application.Translations;
 using Visanion.Modules.Catalog.Domain.Countries;
 
 public sealed record CreateCountryCommand(string Code, IReadOnlyDictionary<string, string> Names) : ICommand<Guid>;

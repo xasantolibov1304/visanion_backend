@@ -1,9 +1,9 @@
 namespace Visanion.Modules.Catalog.Infrastructure.CountryTranslations;
 
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore;
+using Visanion.Common.Application.Localization;
 using Visanion.Modules.Catalog.Application.Countries;
-using Visanion.Modules.Catalog.Application.Translations;
 using Visanion.Modules.Catalog.Domain.CountryTranslations;
 
 internal sealed class CountryTranslationConfiguration : IEntityTypeConfiguration<CountryTranslation>

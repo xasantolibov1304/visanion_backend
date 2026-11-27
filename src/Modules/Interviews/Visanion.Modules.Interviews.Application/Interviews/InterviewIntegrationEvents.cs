@@ -19,7 +19,8 @@ internal static class InterviewIntegrationEvents
             interview.UserId,
             interview.CountryCode,
             interview.VisaTypeCode,
-            interview.Interviewer.ToString());
+            interview.Interviewer.ToString(),
+            interview.AnsweredTurns.Count);
 
     internal static FeedbackRequestedIntegrationEvent FeedbackRequested(Guid interviewId, Guid userId, DateTime utcNow) =>
         new(Guid.NewGuid(), utcNow, interviewId, userId);

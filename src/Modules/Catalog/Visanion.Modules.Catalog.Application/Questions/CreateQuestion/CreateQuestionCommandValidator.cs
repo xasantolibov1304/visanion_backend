@@ -1,7 +1,7 @@
 namespace Visanion.Modules.Catalog.Application.Questions.CreateQuestion;
 
 using FluentValidation;
-using Visanion.Modules.Catalog.Application.Translations;
+using Visanion.Common.Application.Localization;
 
 internal sealed class CreateQuestionCommandValidator : AbstractValidator<CreateQuestionCommand>
 {

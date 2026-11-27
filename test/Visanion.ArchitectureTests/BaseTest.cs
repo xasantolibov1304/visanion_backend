@@ -6,7 +6,7 @@ public abstract class BaseTest
 {
     protected const string ModulesNamespace = "Visanion.Modules";
 
-    protected static readonly string[] Modules = ["Users", "Catalog", "Interviews"];
+    protected static readonly string[] Modules = ["Users", "Catalog", "Interviews", "Billing"];
 
     protected static readonly string[] Layers = ["Domain", "Application", "Infrastructure", "Presentation"];
 

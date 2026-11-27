@@ -108,6 +108,9 @@ internal sealed class FakeInterviewRepository : IInterviewRepository
     public Task<Interview?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(_interviews.SingleOrDefault(interview => interview.Id == id));
 
+    public Task<bool> HasInProgressAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_interviews.Exists(interview => interview.UserId == userId && interview.IsInProgress));
+
     public void Insert(Interview interview) => _interviews.Add(interview);
 }
 

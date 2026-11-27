@@ -11,5 +11,10 @@ internal sealed class InterviewRepository(InterviewsDbContext dbContext) : IInte
             .Include(x => x.Turns)
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
 
+    public async Task<bool> HasInProgressAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        await dbContext.Interviews.AnyAsync(
+            x => x.UserId == userId && x.Status == InterviewStatus.InProgress,
+            cancellationToken);
+
     public void Insert(Interview interview) => dbContext.Interviews.Add(interview);
 }

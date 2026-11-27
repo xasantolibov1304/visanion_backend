@@ -1,10 +1,9 @@
-namespace Visanion.Modules.Catalog.Application.Translations;
+namespace Visanion.Common.Application.Localization;
 
 using FluentValidation;
-using Visanion.Common.Application.Localization;
 using Visanion.Common.Application.Validation;
 
-internal static class TranslationRules
+public static class TranslationRules
 {
     public static IRuleBuilderOptions<T, IReadOnlyDictionary<string, string>> Translations<T>(
         this IRuleBuilderInitial<T, IReadOnlyDictionary<string, string>> rule,

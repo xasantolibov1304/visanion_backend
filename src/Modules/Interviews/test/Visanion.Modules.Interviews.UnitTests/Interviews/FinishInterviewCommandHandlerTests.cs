@@ -31,6 +31,7 @@ public class FinishInterviewCommandHandlerTests
         Assert.Equal(_clock.UtcNow, interview.FinishedOnUtc);
         var finished = Assert.Single(_outbox.Events.OfType<InterviewFinishedIntegrationEvent>());
         Assert.Equal("Ai", finished.Interviewer);
+        Assert.Equal(0, finished.AnsweredTurns);
         Assert.Equal(1, _unitOfWork.SaveCount);
     }
 

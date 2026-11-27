@@ -2,9 +2,9 @@ namespace Visanion.Modules.Catalog.Application.Questions.GetQuestion;
 
 using Dapper;
 using Visanion.Common.Application.Data;
+using Visanion.Common.Application.Localization;
 using Visanion.Common.Application.Messaging;
 using Visanion.Common.Domain;
-using Visanion.Modules.Catalog.Application.Translations;
 using Visanion.Modules.Catalog.Domain.Questions;
 
 public sealed record GetQuestionQuery(Guid Id) : IQuery<QuestionDetailsResponse>;

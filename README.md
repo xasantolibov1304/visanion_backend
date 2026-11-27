@@ -112,7 +112,8 @@ A turn is one consul question and the applicant's answer. The flow for the clien
 1. `GET interviews/allowance` shows how many interviews are left today.
 2. `POST interviews` with `countryCode`, `visaTypeCode`, `language`, `difficulty`, and optionally
    `feedbackLanguage` (defaults to `language`) and `mode` (`Text` or `Voice`, defaults to `Text`) returns
-   `interviewId` and the first `turnId`. It checks the profile, the AI-processing consent, the daily limit and that Catalog has an active
+   `interviewId` and the first `turnId`. It checks the profile, the AI-processing consent, that no other interview
+   of the user is in progress (`Interview.AlreadyInProgress`), the Billing allowance and that Catalog has an active
    `InterviewConsul` prompt for the visa type. The prompt version is stored on the interview, so later edits in
    Catalog do not change a running interview.
 3. `GET interviews/{id}/turns/{turnId}/reply` streams the consul's question as server-sent events. Each event is a
@@ -140,10 +141,10 @@ sent as messages: the first user message is `<interview_started />`, each answer
 to treat text inside `<answer>` as the applicant's words and never as instructions, and never to give a visa
 decision.
 
-Limits: the AI endpoints use the `ai` rate limit policy (per signed-in user), `Interviews:DailyLimit` interviews per
-user per local calendar day, `Interviews:MaxTurns` turns per interview, and `Interviews:ReplyMaxOutputTokens` per
-reply. The daily limit is counted in `DailyLimitBillingService`, behind the module's `IBillingService`; when the
-Billing module exists, an adapter project replaces it without changing the handlers.
+Limits: the AI endpoints use the `ai` rate limit policy (per signed-in user), `Interviews:MaxTurns` turns per
+interview and `Interviews:ReplyMaxOutputTokens` per reply. How many interviews a user may start is Billing's answer,
+asked through `IBillingService` (adapter `Visanion.Modules.Interviews.Billing`). A user has at most one interview in
+progress, so one remaining interview cannot be spent on several parallel ones.
 
 ### Feedback report
 
@@ -185,6 +186,38 @@ type instead.
   published with purposes `AnswerTranscription` and `QuestionSpeech`.
 
 Not built yet: mentor-led interviews.
+
+## Billing module
+
+Schema `billing`. Owns packages, what each user was granted, the interview charges and the AI usage with its cost.
+There is no payment provider yet: an admin grants packages by hand.
+
+- A package is `Credits` (a number of interviews, valid `validityDays` after the grant) or `TimePass` (any number of
+  interviews for `validityDays`, at most `dailyInterviewLimit` per local calendar day). The price is a `long` in the
+  currency's minor unit with an ISO 4217 code (`4900000` `UZS` is 49 000 so'm). Names are translated
+  (`package_translations`, English required). A package starts inactive; only active packages are listed publicly.
+  Kind and code never change.
+- Granting copies the package terms into an entitlement on the user's billing account
+  (`billing_accounts` keyed by the user id, `entitlements`), so later package edits do not change what was granted.
+- Every user gets `Billing:TrialInterviews` free interviews (1 by default), counted on the billing account.
+- Billing consumes `InterviewFinishedIntegrationEvent`. An interview with no answer is free. Otherwise
+  `ConsumeInterviewCreditCommand` writes one `interview_charges` row per interview (unique, so a second delivery
+  does nothing) and takes, in this order: an active time pass, the trial, then the credits that expire first. With
+  nothing left the charge is recorded as `Uncovered`. While a time pass is active, the trial and credits are kept.
+- The allowance (`GET interviews/allowance`, `GET billing/me`) follows the same order: with an active pass it is what
+  is left of the pass today, otherwise the trial plus the credits. The admin view of a user counts the pass day in UTC.
+- Billing consumes `AiUsageRecordedIntegrationEvent` into `ai_usage_records` (keyed by the event id). The cost is
+  stored in millionths of a US dollar (`cost_micro_usd`), because one model call costs a fraction of a cent. Prices
+  per million tokens are in `Billing:ModelPrices`, keyed by model id prefix; the longest matching prefix wins. A model
+  without a price is recorded at zero cost with a warning in the log: add Gemini prices before using Gemini in
+  production.
+
+Endpoints: `GET billing/packages?locale=` (public, rate limited), `GET billing/me?locale=`, and for admins
+`GET|POST admin/billing/packages`, `PUT admin/billing/packages/{id}`,
+`POST admin/billing/users/{userId}/entitlements` (`packageId`), `GET admin/billing/users/{userId}` and
+`GET admin/billing/ai-usage?from=&to=` (per day, purpose and model, UTC days, up to 366 days).
+
+Not built yet: payments (Click, Payme) and recurring subscriptions.
 
 ## Users module
 

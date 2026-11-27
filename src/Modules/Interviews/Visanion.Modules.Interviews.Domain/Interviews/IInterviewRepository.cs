@@ -4,5 +4,7 @@ public interface IInterviewRepository
 {
     Task<Interview?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<bool> HasInProgressAsync(Guid userId, CancellationToken cancellationToken = default);
+
     void Insert(Interview interview);
 }

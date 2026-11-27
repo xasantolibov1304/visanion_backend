@@ -21,4 +21,10 @@ public static class ValidationErrors
         en: "Choose a time zone from the list.",
         uz: "Ro'yxatdan vaqt mintaqasini tanlang.",
         ru: "Выберите часовой пояс из списка.");
+
+    public static readonly Error CurrencyCode = Error.Problem(
+        "Validation.CurrencyCode",
+        en: "Use a three-letter ISO 4217 currency code, for example UZS.",
+        uz: "Uch harfli ISO 4217 valyuta kodidan foydalaning, masalan UZS.",
+        ru: "Используйте трёхбуквенный код валюты ISO 4217, например UZS.");
 }

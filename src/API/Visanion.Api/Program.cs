@@ -7,6 +7,7 @@ using Visanion.Common.Application;
 using Visanion.Common.Infrastructure;
 using Visanion.Common.Infrastructure.Authentication;
 using Visanion.Common.Presentation.Endpoints;
+using Visanion.Modules.Billing.Infrastructure;
 using Visanion.Modules.Catalog.Infrastructure;
 using Visanion.Modules.Interviews.Infrastructure;
 using Visanion.Modules.Users.Infrastructure;
@@ -24,7 +25,8 @@ Assembly[] moduleApplicationAssemblies =
 [
     Visanion.Modules.Users.Application.AssemblyReference.Assembly,
     Visanion.Modules.Catalog.Application.AssemblyReference.Assembly,
-    Visanion.Modules.Interviews.Application.AssemblyReference.Assembly
+    Visanion.Modules.Interviews.Application.AssemblyReference.Assembly,
+    Visanion.Modules.Billing.Application.AssemblyReference.Assembly
 ];
 
 builder.Services.AddApplication(moduleApplicationAssemblies);
@@ -37,6 +39,7 @@ builder.Services.AddOpenApiDocumentation();
 builder.Services.AddUsersModule(builder.Configuration);
 builder.Services.AddCatalogModule(builder.Configuration);
 builder.Services.AddInterviewsModule(builder.Configuration);
+builder.Services.AddBillingModule(builder.Configuration);
 
 var app = builder.Build();
 

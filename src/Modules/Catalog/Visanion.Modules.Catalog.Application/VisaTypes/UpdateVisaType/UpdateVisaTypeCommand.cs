@@ -1,10 +1,10 @@
 namespace Visanion.Modules.Catalog.Application.VisaTypes.UpdateVisaType;
 
 using Visanion.Common.Application.Clock;
+using Visanion.Common.Application.Localization;
 using Visanion.Common.Application.Messaging;
 using Visanion.Common.Domain;
 using Visanion.Modules.Catalog.Application.Abstractions.Data;
-using Visanion.Modules.Catalog.Application.Translations;
 using Visanion.Modules.Catalog.Domain.VisaTypes;
 
 public sealed record UpdateVisaTypeCommand(Guid Id, IReadOnlyDictionary<string, string> Names, bool IsActive) : ICommand;

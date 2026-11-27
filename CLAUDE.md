@@ -1173,7 +1173,8 @@ Never hard-code a single country's assumptions. Today only US visas are active; 
 - Locale: from a fixed list (`uz`, `ru`, `en`); default English for the API
 - Interview language and feedback language are separate settings of an interview
 - Phone: E.164, optional
-- Money: amount as `long` in the currency's minor unit + ISO 4217 code (`UZS`); never `decimal` sums without a currency
+- Money: amount as `long` in the currency's minor unit + ISO 4217 code (`UZS`); never `decimal` sums without a currency.
+  AI cost is the one exception: `long` millionths of a US dollar (`cost_micro_usd`), because a call costs less than a cent
 - Region: free text, not an enum
 - No `Name` / `NameUz` / `NameRu` columns; translatable text lives in a translations table keyed by locale
   (`catalog.question_translations`)

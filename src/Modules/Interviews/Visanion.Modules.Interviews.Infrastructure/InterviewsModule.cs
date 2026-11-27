@@ -18,11 +18,11 @@ using Visanion.Modules.Interviews.Application.Abstractions.Users;
 using Visanion.Modules.Interviews.Application.FeedbackReports.Prompts;
 using Visanion.Modules.Interviews.Application.Interviews;
 using Visanion.Modules.Interviews.Application.Interviews.Prompts;
+using Visanion.Modules.Interviews.Billing;
 using Visanion.Modules.Interviews.Catalog;
 using Visanion.Modules.Interviews.Domain.FeedbackReports;
 using Visanion.Modules.Interviews.Domain.Interviews;
 using Visanion.Modules.Interviews.Infrastructure.Authentication;
-using Visanion.Modules.Interviews.Infrastructure.Billing;
 using Visanion.Modules.Interviews.Infrastructure.Database;
 using Visanion.Modules.Interviews.Infrastructure.Events;
 using Visanion.Modules.Interviews.Infrastructure.FeedbackReports;
@@ -68,7 +68,7 @@ public static class InterviewsModule
 
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IUsersService, UsersService>();
-        services.AddScoped<IBillingService, DailyLimitBillingService>();
+        services.AddScoped<IBillingService, BillingService>();
 
         services.AddOutboxProcessor(Schemas.Interviews);
     }

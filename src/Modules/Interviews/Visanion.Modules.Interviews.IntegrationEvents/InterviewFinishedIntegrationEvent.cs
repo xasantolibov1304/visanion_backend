@@ -9,5 +9,6 @@ public sealed record InterviewFinishedIntegrationEvent(
     Guid UserId,
     string CountryCode,
     string VisaTypeCode,
-    string Interviewer)
+    string Interviewer,
+    int AnsweredTurns)
     : IntegrationEvent(Id, OccurredOnUtc);

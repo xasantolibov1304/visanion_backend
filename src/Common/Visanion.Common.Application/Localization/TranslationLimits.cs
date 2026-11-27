@@ -1,4 +1,4 @@
-namespace Visanion.Modules.Catalog.Application.Translations;
+namespace Visanion.Common.Application.Localization;
 
 public static class TranslationLimits
 {

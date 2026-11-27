@@ -1,9 +1,9 @@
 namespace Visanion.Modules.Catalog.Infrastructure.QuestionTranslations;
 
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore;
+using Visanion.Common.Application.Localization;
 using Visanion.Modules.Catalog.Application.Questions;
-using Visanion.Modules.Catalog.Application.Translations;
 using Visanion.Modules.Catalog.Domain.QuestionTranslations;
 
 internal sealed class QuestionTranslationConfiguration : IEntityTypeConfiguration<QuestionTranslation>

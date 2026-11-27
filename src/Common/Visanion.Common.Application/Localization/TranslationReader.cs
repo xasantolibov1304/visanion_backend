@@ -1,9 +1,9 @@
-namespace Visanion.Modules.Catalog.Application.Translations;
+namespace Visanion.Common.Application.Localization;
 
 using System.Data.Common;
 using Dapper;
 
-internal static class TranslationReader
+public static class TranslationReader
 {
     public static async Task<IReadOnlyDictionary<string, string>> ReadAsync(
         DbConnection connection,

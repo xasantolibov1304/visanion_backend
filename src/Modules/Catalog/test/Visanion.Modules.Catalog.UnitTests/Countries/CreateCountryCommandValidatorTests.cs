@@ -1,9 +1,9 @@
 namespace Visanion.Modules.Catalog.UnitTests.Countries;
 
+using Visanion.Common.Application.Localization;
 using Visanion.Common.Application.Validation;
-using Visanion.Modules.Catalog.Application.Countries;
 using Visanion.Modules.Catalog.Application.Countries.CreateCountry;
-using Visanion.Modules.Catalog.Application.Translations;
+using Visanion.Modules.Catalog.Application.Countries;
 
 public class CreateCountryCommandValidatorTests
 {

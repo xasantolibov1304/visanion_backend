@@ -42,9 +42,15 @@ public static class InterviewErrors
 
     public static readonly Error LimitReached = Error.Conflict(
         "Interview.LimitReached",
-        en: "You have used all practice interviews for today. Come back tomorrow.",
-        uz: "Bugungi barcha mashq intervyularidan foydalanib bo'ldingiz. Ertaga qayting.",
-        ru: "Вы использовали все тренировочные интервью на сегодня. Возвращайтесь завтра.");
+        en: "You have no practice interviews left. Choose a package to keep practising.",
+        uz: "Mashq intervyulari qolmadi. Davom ettirish uchun paket tanlang.",
+        ru: "Тренировочные интервью закончились. Выберите пакет, чтобы продолжить практику.");
+
+    public static readonly Error AlreadyInProgress = Error.Conflict(
+        "Interview.AlreadyInProgress",
+        en: "You already have an interview in progress. Finish it before starting a new one.",
+        uz: "Sizda tugallanmagan intervyu bor. Yangisini boshlashdan oldin uni tugating.",
+        ru: "У вас уже есть незавершённое интервью. Завершите его, прежде чем начинать новое.");
 
     public static readonly Error ProfileRequired = Error.Conflict(
         "Interview.ProfileRequired",

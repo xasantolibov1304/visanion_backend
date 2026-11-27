@@ -75,6 +75,27 @@ public class StartInterviewCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WhenAnotherInterviewIsInProgress_ReportsAlreadyInProgress()
+    {
+        _interviews.AddInProgress(_currentUser.UserId);
+
+        var result = await Handler().Handle(Command, default);
+
+        Assert.Equal(InterviewErrors.AlreadyInProgress, result.Error);
+        Assert.Single(_interviews.Interviews);
+    }
+
+    [Fact]
+    public async Task Handle_WhenAnotherUserHasAnInterviewInProgress_StartsTheInterview()
+    {
+        _interviews.AddInProgress(Guid.NewGuid());
+
+        var result = await Handler().Handle(Command, default);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
     public async Task Handle_WhenTheVisaTypeHasNoActivePrompt_ReportsVisaTypeUnavailable()
     {
         _catalog.IsVisaTypeAvailable = false;

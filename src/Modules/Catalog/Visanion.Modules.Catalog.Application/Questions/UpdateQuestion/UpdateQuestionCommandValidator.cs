@@ -1,7 +1,7 @@
 namespace Visanion.Modules.Catalog.Application.Questions.UpdateQuestion;
 
 using FluentValidation;
-using Visanion.Modules.Catalog.Application.Translations;
+using Visanion.Common.Application.Localization;
 
 internal sealed class UpdateQuestionCommandValidator : AbstractValidator<UpdateQuestionCommand>
 {

@@ -2,9 +2,9 @@ namespace Visanion.Modules.Catalog.Application.VisaTypes.GetVisaType;
 
 using Dapper;
 using Visanion.Common.Application.Data;
+using Visanion.Common.Application.Localization;
 using Visanion.Common.Application.Messaging;
 using Visanion.Common.Domain;
-using Visanion.Modules.Catalog.Application.Translations;
 using Visanion.Modules.Catalog.Domain.VisaTypes;
 
 public sealed record GetVisaTypeQuery(Guid Id) : IQuery<VisaTypeDetailsResponse>;

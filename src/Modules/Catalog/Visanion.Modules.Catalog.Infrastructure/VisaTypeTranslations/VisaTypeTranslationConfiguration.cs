@@ -1,8 +1,8 @@
 namespace Visanion.Modules.Catalog.Infrastructure.VisaTypeTranslations;
 
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Visanion.Modules.Catalog.Application.Translations;
+using Microsoft.EntityFrameworkCore;
+using Visanion.Common.Application.Localization;
 using Visanion.Modules.Catalog.Application.VisaTypes;
 using Visanion.Modules.Catalog.Domain.VisaTypeTranslations;
 

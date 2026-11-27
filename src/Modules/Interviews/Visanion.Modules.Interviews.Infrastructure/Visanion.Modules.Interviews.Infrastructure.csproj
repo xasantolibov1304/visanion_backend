@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../../../Common/Visanion.Common.Infrastructure/Visanion.Common.Infrastructure.csproj" />
     <ProjectReference Include="../Visanion.Modules.Interviews.Application/Visanion.Modules.Interviews.Application.csproj" />
+    <ProjectReference Include="../Visanion.Modules.Interviews.Billing/Visanion.Modules.Interviews.Billing.csproj" />
     <ProjectReference Include="../Visanion.Modules.Interviews.Catalog/Visanion.Modules.Interviews.Catalog.csproj" />
     <ProjectReference Include="../Visanion.Modules.Interviews.Users/Visanion.Modules.Interviews.Users.csproj" />
     <ProjectReference Include="../Visanion.Modules.Interviews.Presentation/Visanion.Modules.Interviews.Presentation.csproj" />

@@ -8,6 +8,13 @@ using Visanion.Common.Domain;
 
 public static partial class RuleBuilderExtensions
 {
+    private static readonly Lazy<HashSet<string>> CurrencyCodes = new(() =>
+    [
+        .. CultureInfo.GetCultures(CultureTypes.SpecificCultures)
+            .Where(culture => !string.IsNullOrEmpty(culture.Name))
+            .Select(culture => new RegionInfo(culture.Name).ISOCurrencySymbol)
+    ]);
+
     public static IRuleBuilderOptions<T, TProperty> WithError<T, TProperty>(
         this IRuleBuilderOptions<T, TProperty> rule,
         Error error) =>
@@ -24,6 +31,11 @@ public static partial class RuleBuilderExtensions
 
     public static IRuleBuilderOptions<T, string?> TimeZone<T>(this IRuleBuilder<T, string?> rule) =>
         rule.Must(value => string.IsNullOrEmpty(value) || IsIanaTimeZone(value)).WithError(ValidationErrors.TimeZone);
+
+    public static IRuleBuilderOptions<T, string?> CurrencyCode<T>(this IRuleBuilder<T, string?> rule) =>
+        rule.Must(value => string.IsNullOrEmpty(value) || IsCurrencyCode(value)).WithError(ValidationErrors.CurrencyCode);
+
+    private static bool IsCurrencyCode(string value) => Alpha3().IsMatch(value) && CurrencyCodes.Value.Contains(value);
 
     private static bool IsCountryCode(string value)
     {
@@ -47,4 +59,7 @@ public static partial class RuleBuilderExtensions
 
     [GeneratedRegex("^[A-Z]{2}$")]
     private static partial Regex Alpha2();
+
+    [GeneratedRegex("^[A-Z]{3}$")]
+    private static partial Regex Alpha3();
 }

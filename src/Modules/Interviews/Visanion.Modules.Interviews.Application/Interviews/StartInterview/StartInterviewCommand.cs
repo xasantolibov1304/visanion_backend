@@ -44,6 +44,11 @@ internal sealed class StartInterviewCommandHandler(
             return Result.Failure<StartInterviewResponse>(InterviewErrors.ConsentMissing);
         }
 
+        if (await repository.HasInProgressAsync(userId, cancellationToken))
+        {
+            return Result.Failure<StartInterviewResponse>(InterviewErrors.AlreadyInProgress);
+        }
+
         var allowance = await billingService.GetInterviewAllowanceAsync(userId, cancellationToken);
         if (allowance.IsFailure)
         {

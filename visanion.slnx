@@ -22,6 +22,17 @@
     <Project Path="src/Common/tests/Visanion.Common.Tests/Visanion.Common.Tests.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Billing/">
+    <Project Path="src/Modules/Billing/Visanion.Modules.Billing.Application/Visanion.Modules.Billing.Application.csproj" />
+    <Project Path="src/Modules/Billing/Visanion.Modules.Billing.Domain/Visanion.Modules.Billing.Domain.csproj" />
+    <Project Path="src/Modules/Billing/Visanion.Modules.Billing.Infrastructure/Visanion.Modules.Billing.Infrastructure.csproj" />
+    <Project Path="src/Modules/Billing/Visanion.Modules.Billing.Presentation/Visanion.Modules.Billing.Presentation.csproj" />
+    <Project Path="src/Modules/Billing/Visanion.Modules.Billing.Users/Visanion.Modules.Billing.Users.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Billing/test/">
+    <Project Path="src/Modules/Billing/test/Visanion.Modules.Billing.ArchitectureTests/Visanion.Modules.Billing.ArchitectureTests.csproj" />
+    <Project Path="src/Modules/Billing/test/Visanion.Modules.Billing.UnitTests/Visanion.Modules.Billing.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Catalog/">
     <Project Path="src/Modules/Catalog/Visanion.Modules.Catalog.Application/Visanion.Modules.Catalog.Application.csproj" />
     <Project Path="src/Modules/Catalog/Visanion.Modules.Catalog.Domain/Visanion.Modules.Catalog.Domain.csproj" />
@@ -34,6 +45,7 @@
   </Folder>
   <Folder Name="/src/Modules/Interviews/">
     <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Application/Visanion.Modules.Interviews.Application.csproj" />
+    <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Billing/Visanion.Modules.Interviews.Billing.csproj" />
     <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Catalog/Visanion.Modules.Interviews.Catalog.csproj" />
     <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Domain/Visanion.Modules.Interviews.Domain.csproj" />
     <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Infrastructure/Visanion.Modules.Interviews.Infrastructure.csproj" />

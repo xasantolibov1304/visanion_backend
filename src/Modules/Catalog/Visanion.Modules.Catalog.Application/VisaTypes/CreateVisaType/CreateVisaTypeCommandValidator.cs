@@ -1,8 +1,8 @@
 namespace Visanion.Modules.Catalog.Application.VisaTypes.CreateVisaType;
 
 using FluentValidation;
+using Visanion.Common.Application.Localization;
 using Visanion.Common.Application.Validation;
-using Visanion.Modules.Catalog.Application.Translations;
 using Visanion.Modules.Catalog.Domain.VisaTypes;
 
 internal sealed class CreateVisaTypeCommandValidator : AbstractValidator<CreateVisaTypeCommand>
