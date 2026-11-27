@@ -16,4 +16,8 @@ public class SharedDocumentFieldsTests
     [InlineData(DocumentField.Address)]
     public void All_LeavesOutFieldsThatIdentifyTheApplicant(DocumentField field) =>
         Assert.DoesNotContain(field, SharedDocumentFields.All);
+
+    [Fact]
+    public void All_SharesTheDocumentTitleSoTheInterviewKnowsWhichFormItIs() =>
+        Assert.Contains(DocumentField.DocumentTitle, SharedDocumentFields.All);
 }

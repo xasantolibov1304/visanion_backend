@@ -27,5 +27,6 @@ public enum DocumentField
     PeriodEnd = 23,
     Address = 24,
     OwnerName = 25,
-    Sponsor = 26
+    Sponsor = 26,
+    DocumentTitle = 27
 }

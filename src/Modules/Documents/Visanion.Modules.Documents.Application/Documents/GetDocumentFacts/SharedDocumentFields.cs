@@ -6,6 +6,7 @@ public static class SharedDocumentFields
 {
     public static readonly IReadOnlyCollection<DocumentField> All =
     [
+        DocumentField.DocumentTitle,
         DocumentField.Nationality,
         DocumentField.IssueDate,
         DocumentField.ExpiryDate,

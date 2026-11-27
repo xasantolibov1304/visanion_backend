@@ -71,6 +71,17 @@ public class RunDocumentCheckCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_SendsTheDocumentTitleSoTheModelKnowsWhichFormItIs()
+    {
+        var check = Request(_documents.AddReady(_userId, DocumentKind.AdmissionLetter, (DocumentField.DocumentTitle, "Form I-20")));
+        _model.Enqueue(TestData.Reply(ValidJson));
+
+        await Handle(check);
+
+        Assert.Contains("<field name=\"DocumentTitle\">Form I-20</field>", Assert.Single(_model.Requests).Messages.Single().Text);
+    }
+
+    [Fact]
     public async Task Handle_LeavesOutDocumentsDeletedOrOwnedBySomeoneElse()
     {
         var passport = _documents.AddReady(_userId, DocumentKind.Passport);
