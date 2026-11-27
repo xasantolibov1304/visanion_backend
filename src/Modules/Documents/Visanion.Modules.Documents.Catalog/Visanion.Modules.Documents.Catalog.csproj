@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../../Catalog/Visanion.Modules.Catalog.Application/Visanion.Modules.Catalog.Application.csproj" />
+    <ProjectReference Include="../Visanion.Modules.Documents.Application/Visanion.Modules.Documents.Application.csproj" />
+  </ItemGroup>
+
+</Project>

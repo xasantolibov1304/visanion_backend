@@ -49,7 +49,7 @@ internal sealed class GeminiLanguageModel(
             ["contents"] = new JsonArray([.. request.Messages.Select(message => (JsonNode)new JsonObject
             {
                 ["role"] = message.Role == ModelRole.User ? "user" : "model",
-                ["parts"] = GeminiParts.Text(message.Text)
+                ["parts"] = GeminiParts.From(message)
             })]),
             ["generationConfig"] = generationConfig
         };

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../../../Common/Visanion.Common.Infrastructure/Visanion.Common.Infrastructure.csproj" />
+    <ProjectReference Include="../Visanion.Modules.Documents.Application/Visanion.Modules.Documents.Application.csproj" />
+    <ProjectReference Include="../Visanion.Modules.Documents.Billing/Visanion.Modules.Documents.Billing.csproj" />
+    <ProjectReference Include="../Visanion.Modules.Documents.Catalog/Visanion.Modules.Documents.Catalog.csproj" />
+    <ProjectReference Include="../Visanion.Modules.Documents.Users/Visanion.Modules.Documents.Users.csproj" />
+    <ProjectReference Include="../Visanion.Modules.Documents.Presentation/Visanion.Modules.Documents.Presentation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Visanion.Modules.Documents.UnitTests" />
+  </ItemGroup>
+
+</Project>

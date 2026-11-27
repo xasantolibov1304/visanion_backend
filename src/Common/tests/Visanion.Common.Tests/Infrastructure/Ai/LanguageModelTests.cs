@@ -84,6 +84,40 @@ public class LanguageModelTests
     }
 
     [Fact]
+    public async Task Anthropic_SendsAPdfAsADocumentBlockBeforeTheText()
+    {
+        var handler = new FakeHttpHandler { ResponseBody = AnthropicStream };
+
+        await Anthropic(handler).CompleteAsync(Request with { Messages = [AttachedMessage("application/pdf")] });
+
+        Assert.Contains(
+            "\"content\":[{\"type\":\"document\",\"source\":{\"type\":\"base64\",\"media_type\":\"application/pdf\",\"data\":\"AQID\"}},{\"type\":\"text\",\"text\":\"Read it.\"}]",
+            handler.RequestBodies[0]);
+    }
+
+    [Fact]
+    public async Task Anthropic_SendsAnImageAsAnImageBlock()
+    {
+        var handler = new FakeHttpHandler { ResponseBody = AnthropicStream };
+
+        await Anthropic(handler).CompleteAsync(Request with { Messages = [AttachedMessage("image/png")] });
+
+        Assert.Contains("{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/png\"", handler.RequestBodies[0]);
+    }
+
+    [Fact]
+    public async Task Gemini_SendsAnAttachmentAsInlineDataBeforeTheText()
+    {
+        var handler = new FakeHttpHandler { ResponseBody = GeminiStream };
+
+        await Gemini(handler).CompleteAsync(Request with { Messages = [AttachedMessage("image/jpeg")] });
+
+        Assert.Contains(
+            "\"parts\":[{\"inlineData\":{\"mimeType\":\"image/jpeg\",\"data\":\"AQID\"}},{\"text\":\"Read it.\"}]",
+            handler.RequestBodies[0]);
+    }
+
+    [Fact]
     public async Task Gemini_AsksForJsonWhenASchemaIsGiven()
     {
         var handler = new FakeHttpHandler { ResponseBody = GeminiStream };
@@ -135,6 +169,9 @@ public class LanguageModelTests
 
         Assert.Equal(AiErrors.ProviderUnavailable, reply.Error);
     }
+
+    private static ModelMessage AttachedMessage(string contentType) =>
+        new(ModelRole.User, "Read it.", [new ModelAttachment([1, 2, 3], contentType)]);
 
     private static AnthropicLanguageModel Anthropic(FakeHttpHandler handler) =>
         new(Client(handler, "https://anthropic.test/"), Options(), NullLogger<AnthropicLanguageModel>.Instance);

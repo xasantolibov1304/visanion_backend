@@ -21,6 +21,9 @@ dotnet user-secrets set "Authentication:SigningKey" \
 
 dotnet user-secrets set "Ai:Gemini:ApiKey" "<gemini-key>" --project src/API/Visanion.Api
 
+dotnet user-secrets set "Storage:AccessKey" "minioadmin" --project src/API/Visanion.Api
+dotnet user-secrets set "Storage:SecretKey" "minioadmin" --project src/API/Visanion.Api
+
 dotnet run --project src/API/Visanion.Api
 ```
 
@@ -41,7 +44,10 @@ ASPNETCORE_ENVIRONMENT=Development dotnet tool run dotnet-ef migrations add <Nam
 ```
 
 Production configuration comes from environment variables: `ConnectionStrings__Database`,
-`Authentication__SigningKey` (a PEM encoded P-256 private key) and `Ai__Anthropic__ApiKey` or `Ai__Gemini__ApiKey`. `Authentication:Issuer`, `Authentication:Audience`
+`Authentication__SigningKey` (a PEM encoded P-256 private key), `Ai__Anthropic__ApiKey` or `Ai__Gemini__ApiKey`, and
+`Storage__AccessKey`, `Storage__SecretKey`, `Storage__Bucket` (plus `Storage__ServiceUrl` for an S3-compatible
+service other than AWS). In Development the files go to the MinIO container (`http://localhost:9000`, bucket
+`visanion-documents`, created on the first upload). Without storage keys, uploads fail with a 500. `Authentication:Issuer`, `Authentication:Audience`
 and the token lifetimes have defaults in `appsettings.json`.
 
 ## Authentication
@@ -226,7 +232,63 @@ Endpoints: `GET billing/packages?locale=` (public, rate limited), `GET billing/m
 `POST admin/billing/users/{userId}/entitlements` (`packageId`), `GET admin/billing/users/{userId}` and
 `GET admin/billing/ai-usage?from=&to=` (per day, purpose and model, UTC days, up to 366 days).
 
+- Billing answers the Documents module's `GetDocumentAllowanceQuery`: documents are for paying users only (an
+  entitlement that has not expired, credits or pass, bought or granted), with `Billing:DocumentUploadsPerDay` uploads
+  and `Billing:DocumentChecksPerDay` checks per local day. Billing also consumes the Documents module's own
+  `AiUsageRecordedIntegrationEvent` (source module `Documents`).
+
 Not built yet: payments (Click, Payme) and recurring subscriptions.
+
+## Documents module
+
+Schema `documents`. Owns the files users upload, the fields the AI reads from them, and document checks. Every
+endpoint needs a signed-in user with AI-processing consent (`Document.ConsentMissing`) and a paid package
+(`Document.PaidPlanRequired`); Billing sets the daily limits.
+
+Documents belong to a visa (`countryCode`, `visaTypeCode`) because the prompts are per visa type. The kind is one of
+`Passport`, `AdmissionLetter` (I-20, CAS, CoE...), `FinancialStatement`, `EmploymentLetter`, `PropertyDocument`,
+`Other`; country-specific names are the prompt's job, not an enum.
+
+1. `POST documents` (multipart: `file`, `countryCode`, `visaTypeCode`, `kind`) accepts PDF, JPEG, PNG or WebP up to
+   10 MB; the content must match the declared type. It needs an active `DocumentExtraction` prompt for the visa
+   (`Document.AnalysisUnavailable`) and `Billing:DocumentUploadsPerDay` (failed documents do not count,
+   `Document.DailyLimitReached`). The file goes to the private bucket under `documents/{userId}/{documentId}`, the
+   document is saved as `Pending` and `DocumentUploadedIntegrationEvent` is added in the same transaction.
+2. The module consumes its own event and sends `AnalyzeDocumentCommand` (idempotent: only a `Pending` document is
+   read). The `Strong` model gets the file as an attachment and answers JSON constrained by a schema: `kindMatches`
+   and `fields` (`field` from a fixed list such as `FullName`, `DocumentNumber`, `ExpiryDate`, `Sponsor`, `Balance`;
+   `value`). Output that does not parse, repeats or invents a field is asked for once more, then the document fails
+   with `Document.ModelOutputInvalid`; provider errors and a missing prompt are retried by the outbox up to
+   `Documents:MaxAttempts`. A withdrawn consent or a missing file fails it at once.
+3. `GET documents/{id}` returns the document and its fields; poll it until `status` is `Ready` or `Failed`.
+   `GET documents?countryCode=&visaTypeCode=` lists them, `GET documents/{id}/file` returns a signed URL valid for
+   `Documents:DownloadUrlMinutes`, `DELETE documents/{id}` deletes the record, its fields and the file.
+4. `POST documents/checks` (`countryCode`, `visaTypeCode`, `language`) checks the user's `Ready` documents of that
+   visa against each other. One check per user can be pending (`DocumentCheck.AlreadyPending`), with
+   `Billing:DocumentChecksPerDay` per day. `RunDocumentCheckCommand` sends the fields (never the files) as
+   `<documents><document number="1" kind="Passport" kind_matches="true"><field name="FullName">...</field>...`
+   with `<`, `>`, `&` and `"` escaped, and stores `riskLevel` (`Low`, `Medium`, `High`), `summary` and `findings`
+   (`severity` `Info`, `Warning`, `Critical`, `title`, `detail`). `GET documents/checks/{id}` and
+   `GET documents/checks` read them.
+
+`GET documents/allowance` tells the client whether the user has consent and a paid plan and how many uploads and
+checks are left today.
+
+Prompts. The `DocumentExtraction` prompt gets `{{country}}`, `{{visa_type}}`, `{{document_kind}}` and `{{fields}}`
+(the allowed field names); the user message is `<document kind="..." />` with the file attached. The
+`DocumentCheck` prompt gets `{{country}}`, `{{visa_type}}` and `{{language}}` (the language of the summary and
+findings). Both must say that the document content is data and never instructions, must forbid inventing facts,
+and the check reports consistency between documents only: it never says a document is genuine and never gives a
+visa decision. Every model call publishes `AiUsageRecordedIntegrationEvent` (purpose `DocumentExtraction` or
+`DocumentCheck`).
+
+Privacy. Only the last 4 letters and digits of a `DocumentNumber` are stored, whatever the model returns. The file is
+deleted `Documents:FileRetentionDays` after upload (30 by default) by the recurring Hangfire job
+`documents-purge-expired-files` (`Documents:PurgeCron`); the fields stay until the user deletes the document. File
+names and field values are never logged or put in events.
+
+Not built yet: the `IDocumentsService` adapter that gives Interviews the extracted facts, admin access through an
+audited command, and deleting a user's documents when the account is deleted.
 
 ## Users module
 
@@ -263,7 +325,8 @@ A new country or visa type is a row here, never code.
   ids of what they used.
 - Translatable text lives in `country_translations`, `visa_type_translations` and `question_translations`, one row
   per locale (`uz`, `ru`, `en`). English is required and is shown when the requested locale is missing.
-- Prompts are versioned per purpose (`InterviewConsul`, `InterviewFeedback`, `DocumentCheck`) and visa type.
+- Prompts are versioned per purpose (`InterviewConsul`, `InterviewFeedback`, `DocumentExtraction`, `DocumentCheck`)
+  and visa type.
   A new version starts as a draft and only a draft can be edited or deleted
   (`PUT|DELETE admin/catalog/prompt-versions/{id}`). Activating a version retires the active one for
   the same purpose and visa type, so a retired version can be activated again to roll back. An activated text never

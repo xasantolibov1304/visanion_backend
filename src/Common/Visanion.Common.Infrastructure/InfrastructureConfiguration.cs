@@ -12,6 +12,7 @@ using Visanion.Common.Infrastructure.Ai;
 using Visanion.Common.Infrastructure.Clock;
 using Visanion.Common.Infrastructure.Data;
 using Visanion.Common.Infrastructure.EventBus;
+using Visanion.Common.Infrastructure.Files;
 using Visanion.Common.Infrastructure.Outbox;
 
 public static class InfrastructureConfiguration
@@ -50,6 +51,8 @@ public static class InfrastructureConfiguration
         services.AddHangfireServer();
 
         services.AddLanguageModel(configuration);
+
+        services.AddFileStorage(configuration);
 
         return services;
     }

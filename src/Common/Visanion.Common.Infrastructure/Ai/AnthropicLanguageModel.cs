@@ -49,7 +49,7 @@ internal sealed class AnthropicLanguageModel(
             ["messages"] = new JsonArray([.. request.Messages.Select(message => (JsonNode)new JsonObject
             {
                 ["role"] = message.Role == ModelRole.User ? "user" : "assistant",
-                ["content"] = message.Text
+                ["content"] = AnthropicContent.From(message)
             })])
         };
 

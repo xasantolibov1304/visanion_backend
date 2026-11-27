@@ -22,6 +22,7 @@
     <ProjectReference Include="../../Modules/Catalog/Visanion.Modules.Catalog.Infrastructure/Visanion.Modules.Catalog.Infrastructure.csproj" />
     <ProjectReference Include="../../Modules/Interviews/Visanion.Modules.Interviews.Infrastructure/Visanion.Modules.Interviews.Infrastructure.csproj" />
     <ProjectReference Include="../../Modules/Billing/Visanion.Modules.Billing.Infrastructure/Visanion.Modules.Billing.Infrastructure.csproj" />
+    <ProjectReference Include="../../Modules/Documents/Visanion.Modules.Documents.Infrastructure/Visanion.Modules.Documents.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

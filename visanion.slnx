@@ -43,6 +43,20 @@
     <Project Path="src/Modules/Catalog/test/Visanion.Modules.Catalog.ArchitectureTests/Visanion.Modules.Catalog.ArchitectureTests.csproj" />
     <Project Path="src/Modules/Catalog/test/Visanion.Modules.Catalog.UnitTests/Visanion.Modules.Catalog.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Documents/">
+    <Project Path="src/Modules/Documents/Visanion.Modules.Documents.Application/Visanion.Modules.Documents.Application.csproj" />
+    <Project Path="src/Modules/Documents/Visanion.Modules.Documents.Billing/Visanion.Modules.Documents.Billing.csproj" />
+    <Project Path="src/Modules/Documents/Visanion.Modules.Documents.Catalog/Visanion.Modules.Documents.Catalog.csproj" />
+    <Project Path="src/Modules/Documents/Visanion.Modules.Documents.Domain/Visanion.Modules.Documents.Domain.csproj" />
+    <Project Path="src/Modules/Documents/Visanion.Modules.Documents.Infrastructure/Visanion.Modules.Documents.Infrastructure.csproj" />
+    <Project Path="src/Modules/Documents/Visanion.Modules.Documents.IntegrationEvents/Visanion.Modules.Documents.IntegrationEvents.csproj" />
+    <Project Path="src/Modules/Documents/Visanion.Modules.Documents.Presentation/Visanion.Modules.Documents.Presentation.csproj" />
+    <Project Path="src/Modules/Documents/Visanion.Modules.Documents.Users/Visanion.Modules.Documents.Users.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Documents/test/">
+    <Project Path="src/Modules/Documents/test/Visanion.Modules.Documents.ArchitectureTests/Visanion.Modules.Documents.ArchitectureTests.csproj" />
+    <Project Path="src/Modules/Documents/test/Visanion.Modules.Documents.UnitTests/Visanion.Modules.Documents.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Interviews/">
     <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Application/Visanion.Modules.Interviews.Application.csproj" />
     <Project Path="src/Modules/Interviews/Visanion.Modules.Interviews.Billing/Visanion.Modules.Interviews.Billing.csproj" />

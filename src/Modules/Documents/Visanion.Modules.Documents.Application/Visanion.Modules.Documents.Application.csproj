@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../Common/Visanion.Common.Application/Visanion.Common.Application.csproj" />
+    <ProjectReference Include="../Visanion.Modules.Documents.Domain/Visanion.Modules.Documents.Domain.csproj" />
+    <ProjectReference Include="../Visanion.Modules.Documents.IntegrationEvents/Visanion.Modules.Documents.IntegrationEvents.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Visanion.Modules.Documents.UnitTests" />
+  </ItemGroup>
+
+</Project>

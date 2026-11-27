@@ -6,6 +6,10 @@ public sealed class BillingOptions
 
     public int TrialInterviews { get; init; } = 1;
 
+    public int DocumentUploadsPerDay { get; init; } = 10;
+
+    public int DocumentChecksPerDay { get; init; } = 3;
+
     public Dictionary<string, ModelPrice> ModelPrices { get; init; } = [];
 }
 
