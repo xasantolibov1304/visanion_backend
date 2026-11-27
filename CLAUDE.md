@@ -34,7 +34,7 @@ Product boundaries that code must respect everywhere:
   its own JWT access tokens (ES256) and rotating refresh tokens; role-based policies
 - Hangfire for background and recurring jobs (PostgreSQL storage, `hangfire` schema)
 - Claude (Anthropic API) or Gemini behind `ILanguageModel`, chosen by which key is configured (section 10)
-- S3-compatible object storage (MinIO locally) behind `IFileStorage`
+- S3-compatible object storage (RustFS locally; MinIO no longer publishes free images) behind `IFileStorage`
 - xUnit + hand-written fakes for unit tests, NetArchTest for architecture tests
 - `SonarAnalyzer.CSharp` on every project, `Nullable` and `ImplicitUsings` enabled (`Directory.Build.props`)
 
@@ -72,7 +72,7 @@ src/
 test/
   Visanion.ArchitectureTests/     solution-wide rules (module isolation, folder rules)
   Visanion.Evals/                 AI quality checks against the real model (section 10.7), not part of CI
-docker-compose.yml                local infrastructure: PostgreSQL, MinIO (S3-compatible storage)
+docker-compose.yml                local infrastructure: PostgreSQL, RustFS (S3-compatible storage)
 global.json
 Directory.Build.props
 .editorconfig
@@ -1055,6 +1055,14 @@ Rules for the stream handler, the only handler that saves after calling an outsi
 - it is idempotent: a turn that already has a reply streams the stored text and calls no model
 - if the client disconnects, the turn stays without a reply and the next request regenerates it
 
+### 10.4.1 Live voice interview
+
+`GET interviews/{id}/live` is a WebSocket. The endpoint wraps the socket in `ILiveInterviewChannel` and sends
+`RunLiveInterviewCommand`; the handler connects `ILiveConsul` (Gemini Live, Interviews' `Infrastructure/Speech`)
+and relays audio both ways. It checks ownership, voice mode and consent before connecting, keeps the prompt and
+history in the model session (the user's speech is the user turn, never the system prompt), saves after every
+completed turn, adds usage events before each save and flushes them when the socket closes. No audio is stored.
+
 ### 10.5 Structured output
 
 - Feedback and document checks are requested with `OutputJsonSchema` and parsed with System.Text.Json into an
@@ -1272,7 +1280,7 @@ internal static class InterviewList
   `Database:ApplyMigrationsOnStartup` is true
 - add a migration (local tool from `dotnet-tools.json`): `ASPNETCORE_ENVIRONMENT=Development dotnet tool run dotnet-ef migrations add <Name> -p src/Modules/<M>/Visanion.Modules.<M>.Infrastructure -s src/API/Visanion.Api -o Database/Migrations`
 - no foreign keys across schemas
-- local development uses `docker-compose.yml` (PostgreSQL, MinIO), never the production database
+- local development uses `docker-compose.yml` (PostgreSQL, RustFS), never the production database
 
 ---
 

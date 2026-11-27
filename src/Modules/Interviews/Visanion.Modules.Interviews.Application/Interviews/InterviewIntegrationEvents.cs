@@ -10,6 +10,7 @@ internal static class InterviewIntegrationEvents
     internal const string FeedbackPurpose = "InterviewFeedback";
     internal const string TranscriptionPurpose = "AnswerTranscription";
     internal const string SpeechPurpose = "QuestionSpeech";
+    internal const string LiveConsulPurpose = "LiveConsul";
 
     internal static InterviewFinishedIntegrationEvent Finished(Interview interview, DateTime utcNow) =>
         new(

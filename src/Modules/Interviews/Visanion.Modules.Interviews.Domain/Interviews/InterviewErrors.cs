@@ -100,6 +100,18 @@ public static class InterviewErrors
         uz: "Yozuv juda uzun. Har bir javobni ikki daqiqadan qisqa qiling.",
         ru: "Запись слишком длинная. Отвечайте не дольше двух минут.");
 
+    public static readonly Error NotVoiceInterview = Error.Conflict(
+        "Interview.NotVoiceInterview",
+        en: "This interview is held in text. Start a voice interview to talk to the consul.",
+        uz: "Bu intervyu matn ko'rinishida o'tadi. Konsul bilan gaplashish uchun ovozli intervyu boshlang.",
+        ru: "Это интервью проходит в текстовом виде. Начните голосовое интервью, чтобы говорить с консулом.");
+
+    public static readonly Error LiveSessionEnded = Error.Failure(
+        "Interview.LiveSessionEnded",
+        en: "The voice connection ended. Reconnect to continue the interview where you left off.",
+        uz: "Ovozli ulanish uzildi. Intervyuni to'xtagan joyingizdan davom ettirish uchun qayta ulaning.",
+        ru: "Голосовое соединение прервалось. Подключитесь снова, чтобы продолжить интервью с того же места.");
+
     public static readonly Error QuestionNotAsked = Error.Conflict(
         "Interview.QuestionNotAsked",
         en: "The consul has not asked this question yet.",

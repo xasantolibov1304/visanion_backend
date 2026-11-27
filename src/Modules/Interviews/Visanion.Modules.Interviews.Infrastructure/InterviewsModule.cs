@@ -92,5 +92,6 @@ public static class InterviewsModule
 
         services.AddScoped<ISpeechToText, GeminiSpeechToText>();
         services.AddScoped<ITextToSpeech, GeminiTextToSpeech>();
+        services.AddScoped<ILiveConsul, GeminiLiveConsul>();
     }
 }

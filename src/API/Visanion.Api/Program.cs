@@ -51,6 +51,7 @@ await app.ApplyMigrationsAsync();
 app.UseExceptionHandler();
 app.MapOpenApiDocumentation();
 app.UseSerilogRequestLogging();
+app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

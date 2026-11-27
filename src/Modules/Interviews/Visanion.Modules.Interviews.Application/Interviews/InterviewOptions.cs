@@ -11,4 +11,6 @@ public sealed class InterviewOptions
     public int FeedbackMaxOutputTokens { get; init; } = 4000;
 
     public int FeedbackMaxAttempts { get; init; } = 3;
+
+    public int LiveSessionMaxMinutes { get; init; } = 10;
 }

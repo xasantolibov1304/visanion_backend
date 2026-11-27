@@ -13,6 +13,7 @@ using Visanion.Modules.Interviews.Application.Abstractions.Documents;
 using Visanion.Modules.Interviews.Application.Abstractions.Events;
 using Visanion.Modules.Interviews.Application.Abstractions.Users;
 using Visanion.Modules.Interviews.Application.Interviews;
+using Visanion.Modules.Interviews.Application.Interviews.RunLiveInterview;
 using Visanion.Modules.Interviews.Application.Abstractions.Speech;
 using Visanion.Modules.Interviews.Domain.FeedbackReports;
 using Visanion.Modules.Interviews.Domain.Interviews;
@@ -243,6 +244,84 @@ internal sealed class FakeFeedbackReportRepository : IFeedbackReportRepository
         Task.FromResult(_reports.LastOrDefault(report => report.InterviewId == interviewId));
 
     public void Insert(FeedbackReport report) => _reports.Add(report);
+}
+
+internal sealed class FakeLiveConsul : ILiveConsul
+{
+    public List<LiveConsulEvent> Script { get; } = [];
+
+    public bool IsAvailable { get; set; } = true;
+
+    public LiveConsulSetup? Setup { get; private set; }
+
+    public List<byte[]> ReceivedAudio { get; } = [];
+
+    public Task<Result<ILiveConsulSession>> ConnectAsync(LiveConsulSetup setup, CancellationToken cancellationToken = default)
+    {
+        Setup = setup;
+
+        return Task.FromResult(IsAvailable
+            ? Result.Success<ILiveConsulSession>(new Session(this))
+            : Result.Failure<ILiveConsulSession>(InterviewErrors.SpeechUnavailable));
+    }
+
+    private sealed class Session(FakeLiveConsul consul) : ILiveConsulSession
+    {
+        public Task SendAudioAsync(ReadOnlyMemory<byte> pcm, CancellationToken cancellationToken = default)
+        {
+            consul.ReceivedAudio.Add(pcm.ToArray());
+            return Task.CompletedTask;
+        }
+
+        public async IAsyncEnumerable<LiveConsulEvent> ReadEventsAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            foreach (var liveEvent in consul.Script)
+            {
+                await Task.Yield();
+                yield return liveEvent;
+            }
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+}
+
+internal sealed class FakeLiveInterviewChannel : ILiveInterviewChannel
+{
+    public List<byte[]> ApplicantAudio { get; } = [];
+
+    public bool ApplicantLeaves { get; set; }
+
+    public List<LiveInterviewEvent> Events { get; } = [];
+
+    public List<byte[]> ConsulAudio { get; } = [];
+
+    public async IAsyncEnumerable<byte[]> ReadApplicantAudioAsync(
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        foreach (var chunk in ApplicantAudio)
+        {
+            yield return chunk;
+        }
+
+        if (!ApplicantLeaves)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+    }
+
+    public Task SendConsulAudioAsync(byte[] pcm, CancellationToken cancellationToken = default)
+    {
+        ConsulAudio.Add(pcm);
+        return Task.CompletedTask;
+    }
+
+    public Task SendEventAsync(LiveInterviewEvent liveEvent, CancellationToken cancellationToken = default)
+    {
+        Events.Add(liveEvent);
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakeSpeechToText : ISpeechToText

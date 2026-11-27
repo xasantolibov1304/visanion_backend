@@ -15,4 +15,10 @@ internal sealed class SpeechOptions
     public string Voice { get; init; } = string.Empty;
 
     public int TimeoutSeconds { get; init; } = 60;
+
+    public string LiveModel { get; init; } = string.Empty;
+
+    public string LiveVoice { get; init; } = string.Empty;
+
+    public int LiveSilenceMilliseconds { get; init; } = 800;
 }

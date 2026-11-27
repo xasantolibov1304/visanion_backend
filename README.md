@@ -46,7 +46,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet tool run dotnet-ef migrations add <Nam
 Production configuration comes from environment variables: `ConnectionStrings__Database`,
 `Authentication__SigningKey` (a PEM encoded P-256 private key), `Ai__Anthropic__ApiKey` or `Ai__Gemini__ApiKey`, and
 `Storage__AccessKey`, `Storage__SecretKey`, `Storage__Bucket` (plus `Storage__ServiceUrl` for an S3-compatible
-service other than AWS). In Development the files go to the MinIO container (`http://localhost:9000`, bucket
+service other than AWS). In Development the files go to the RustFS container (S3-compatible, `http://localhost:9000`, bucket
 `visanion-documents`, created on the first upload). Without storage keys, uploads fail with a 500. `Authentication:Issuer`, `Authentication:Audience`
 and the token lifetimes have defaults in `appsettings.json`.
 
@@ -205,6 +205,31 @@ type instead.
   user submits is kept, as the answer.
 - Models, voice and the transcription instruction (`{{language}}` placeholder) are in `Interviews:Speech`. Usage is
   published with purposes `AnswerTranscription` and `QuestionSpeech`.
+
+### Live voice interview
+
+A `Voice` interview can be held as a real-time conversation on Gemini Live (`Interviews:Speech:LiveModel`, voice
+`LiveVoice`), like a phone call: the applicant speaks, the consul answers by voice, either side can interrupt, and both
+sides' words appear in the chat as they are spoken.
+
+- The browser opens a WebSocket to `GET interviews/{id}/live?access_token=<access token>` (browsers cannot send an
+  `Authorization` header on a WebSocket, so the token is read from the query for WebSocket requests only).
+- Browser → server: binary frames of raw 16-bit little-endian mono PCM at 16 kHz (about 100 ms each, at most 64 KB).
+- Server → browser: binary frames of the consul's voice, 16-bit little-endian mono PCM at 24 kHz, and text frames
+  with a JSON `LiveInterviewEvent`: `Ready` (`turnId`), `ConsulText` / `ApplicantText` (live transcript pieces,
+  append them), `Interrupted` (stop playback and drop the queued audio), `QuestionSaved` (`turnId`, `question`),
+  `AnswerSaved` (`turnId`, `answer`, `nextTurnId`), `Finished`, `Error` (`errorCode`, `errorMessages`).
+- The prompt is the same active `InterviewConsul` prompt with the question bank, profile and documents; the history
+  so far is sent as text, so a dropped connection resumes where it stopped. When the consul finishes speaking, its
+  words become the question of the current turn; the applicant's words since then become the answer when the consul
+  replies, and the consul's reply becomes the next question. After the answer to the last turn the interview
+  finishes, the consul's next reply is not played, and feedback is written as usual.
+- A session lasts at most `Interviews:LiveSessionMaxMinutes` (10, the Gemini connection limit); then the socket
+  closes with `Interview.LiveSessionEnded` and the client reconnects. Closing the socket keeps the interview in
+  progress; `POST interviews/{id}/finish` ends it. Audio is never stored, only the transcript.
+- Usage is published per model turn with purpose `LiveConsul`. Add the live model's prices to `Billing:ModelPrices`
+  (audio tokens are priced per second of audio).
+- This handler is the second exception to "save once per handler": it saves after every completed turn.
 
 Not built yet: mentor-led interviews.
 

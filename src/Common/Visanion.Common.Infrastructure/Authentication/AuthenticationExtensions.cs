@@ -37,6 +37,11 @@ public static class AuthenticationExtensions
                 jwt.TokenValidationParameters = TokenValidation.CreateParameters(options, signingKey);
                 jwt.Events = new JwtBearerEvents
                 {
+                    OnMessageReceived = context =>
+                    {
+                        context.Token ??= WebSocketAccessToken.Read(context.HttpContext);
+                        return Task.CompletedTask;
+                    },
                     OnTokenValidated = context =>
                     {
                         if (context.Principal?.Identity is ClaimsIdentity identity)
