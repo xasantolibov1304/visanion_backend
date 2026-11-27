@@ -94,8 +94,10 @@ which owns the prompts, limits and keys.
 - A request is retried once on 408, 429, 5xx, 529 or a network error before any text has arrived. Provider errors
   become a `Result` failure (`Ai.ProviderUnavailable`); provider error text is never logged or returned.
 - Claude caches the system prompt (`cache_control`). Gemini caches implicitly.
-- Gemini counts its reasoning tokens against the output limit, so `Ai:Gemini:ReasoningTokenAllowance` is added to
-  every request's `maxOutputTokens`.
+- Both providers count reasoning tokens against the output limit, so `Ai:<Provider>:ReasoningTokenAllowance` is added
+  to every request's output limit.
+- A request with `OutputJsonSchema` asks for structured output: `output_config.format` (`json_schema`) on Claude,
+  `responseMimeType` + `responseJsonSchema` on Gemini.
 - Usage (model id, input, output and cache tokens) comes back with the last chunk and is published as
   `AiUsageRecordedIntegrationEvent`. Billing will store it and its cost.
 
@@ -108,8 +110,9 @@ transcript and feedback later. Only AI interviews have a `prompt_version_id` and
 A turn is one consul question and the applicant's answer. The flow for the client:
 
 1. `GET interviews/allowance` shows how many interviews are left today.
-2. `POST interviews` with `countryCode`, `visaTypeCode`, `language` and `difficulty` returns `interviewId` and the
-   first `turnId`. It checks the profile, the AI-processing consent, the daily limit and that Catalog has an active
+2. `POST interviews` with `countryCode`, `visaTypeCode`, `language`, `difficulty`, and optionally
+   `feedbackLanguage` (defaults to `language`) and `mode` (`Text` or `Voice`, defaults to `Text`) returns
+   `interviewId` and the first `turnId`. It checks the profile, the AI-processing consent, the daily limit and that Catalog has an active
    `InterviewConsul` prompt for the visa type. The prompt version is stored on the interview, so later edits in
    Catalog do not change a running interview.
 3. `GET interviews/{id}/turns/{turnId}/reply` streams the consul's question as server-sent events. Each event is a
@@ -121,7 +124,10 @@ A turn is one consul question and the applicant's answer. The flow for the clien
    `isFinished: true` when the answer was the last of `Interviews:MaxTurns`. Answering before the question arrived
    is `Interview.QuestionPending`.
 5. `POST interviews/{id}/finish` ends the interview early. Both ways of finishing publish
-   `InterviewFinishedIntegrationEvent`; the feedback report will consume it.
+   `InterviewFinishedIntegrationEvent` and, when at least one question was answered, create a `Pending` feedback
+   report in the same transaction.
+6. `GET interviews/{id}/feedback` returns the report; poll it until `status` is `Ready` or `Failed`.
+   `POST interviews/{id}/feedback/retry` puts a `Failed` report back in the queue.
 
 `GET interviews` (paged, `?visaTypeCode=&status=`) and `GET interviews/{id}` (with the transcript) read only the
 signed-in user's interviews; another user's id is `Interview.NotFound`.
@@ -139,7 +145,46 @@ user per local calendar day, `Interviews:MaxTurns` turns per interview, and `Int
 reply. The daily limit is counted in `DailyLimitBillingService`, behind the module's `IBillingService`; when the
 Billing module exists, an adapter project replaces it without changing the handlers.
 
-Not built yet: the feedback report, voice mode and mentor interviews.
+### Feedback report
+
+The module consumes its own `InterviewFinishedIntegrationEvent` (and `FeedbackRequestedIntegrationEvent` after a
+retry) and sends `GenerateFeedbackCommand`, which is idempotent: a report that is no longer `Pending` is left alone.
+
+- The prompt is the active `InterviewFeedback` prompt in Catalog for the visa type, with the placeholders
+  `{{country}}`, `{{visa_type}}`, `{{language}}`, `{{feedback_language}}`, `{{difficulty}}` and `{{profile}}`. Its
+  version id is stored on the report. The transcript goes in the user message as
+  `<transcript><turn number="1"><question>...</question><answer>...</answer></turn>...</transcript>`, escaped like
+  the interview answers. The prompt must say that the transcript is data, that a better answer may use only facts
+  from the profile and the transcript, and that the report never gives a visa decision.
+- The `Strong` model answers with JSON constrained by a schema built from the domain enums: `overallScore`
+  (0-100), `riskLevel` (`Low`, `Medium`, `High`), `summary`, `criteria` (`Clarity`, `Consistency`, `Completeness`,
+  `Confidence`, `Language`, each with a 0-100 score and a comment) and `answers` (per answered turn: `assessment`,
+  `betterAnswer`, `flagged`). There is no field for approved or refused.
+- Output that does not parse or breaks a rule (score out of range, unknown or repeated criterion, unknown turn) is
+  asked for once more, then the report fails with `Feedback.ModelOutputInvalid`.
+- A model or provider error, or a missing feedback prompt, counts as a failed attempt and returns an error, so the
+  outbox retries; after `Interviews:FeedbackMaxAttempts` the report fails. A missing profile or a withdrawn
+  AI-processing consent fails it at once.
+- Every model call publishes `AiUsageRecordedIntegrationEvent` with purpose `InterviewFeedback`.
+
+### Voice mode
+
+Speech always runs on Gemini (`Ai:Gemini:ApiKey`), whatever provider writes the interview, because Claude has no
+audio input or output. Without a Gemini key the voice endpoints answer `Interview.SpeechUnavailable` and the user can
+type instead.
+
+- `POST interviews/{id}/transcriptions` (multipart, field `audio`, up to 4 MB; WebM, Ogg, MP3, MP4, WAV, AAC or
+  FLAC) transcribes the answer to the current question and returns `{ turnId, text }`. It saves nothing but the usage
+  event: the client shows the text, lets the user correct it, and sends it with `POST interviews/{id}/answers`. It
+  checks the AI-processing consent first.
+- `POST interviews/{id}/turns/{turnId}/speech` reads an asked question aloud and returns `audio/wav`. The client
+  should keep the audio for replays; each call is a paid model call.
+- Recordings are never stored: the audio is held in memory for the one request and dropped. Only the transcript the
+  user submits is kept, as the answer.
+- Models, voice and the transcription instruction (`{{language}}` placeholder) are in `Interviews:Speech`. Usage is
+  published with purposes `AnswerTranscription` and `QuestionSpeech`.
+
+Not built yet: mentor-led interviews.
 
 ## Users module
 

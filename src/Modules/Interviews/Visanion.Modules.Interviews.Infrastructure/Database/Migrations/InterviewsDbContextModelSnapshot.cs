@@ -67,6 +67,146 @@ namespace Visanion.Modules.Interviews.Infrastructure.Database.Migrations
                     b.ToTable("outbox_messages", "interviews");
                 });
 
+            modelBuilder.Entity("Visanion.Modules.Interviews.Domain.AnswerReviews.AnswerReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Assessment")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("assessment");
+
+                    b.Property<string>("BetterAnswer")
+                        .HasColumnType("text")
+                        .HasColumnName("better_answer");
+
+                    b.Property<Guid>("FeedbackReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("feedback_report_id");
+
+                    b.Property<bool>("IsFlagged")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_flagged");
+
+                    b.Property<int>("TurnNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("turn_number");
+
+                    b.HasKey("Id")
+                        .HasName("pk_answer_reviews");
+
+                    b.HasIndex("FeedbackReportId", "TurnNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_answer_reviews_feedback_report_id_turn_number");
+
+                    b.ToTable("answer_reviews", "interviews");
+                });
+
+            modelBuilder.Entity("Visanion.Modules.Interviews.Domain.FeedbackCriteria.FeedbackCriterion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Comment")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("comment");
+
+                    b.Property<int>("Criterion")
+                        .HasColumnType("integer")
+                        .HasColumnName("criterion");
+
+                    b.Property<Guid>("FeedbackReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("feedback_report_id");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer")
+                        .HasColumnName("score");
+
+                    b.HasKey("Id")
+                        .HasName("pk_feedback_criteria");
+
+                    b.HasIndex("FeedbackReportId", "Criterion")
+                        .IsUnique()
+                        .HasDatabaseName("ix_feedback_criteria_feedback_report_id_criterion");
+
+                    b.ToTable("feedback_criteria", "interviews");
+                });
+
+            modelBuilder.Entity("Visanion.Modules.Interviews.Domain.FeedbackReports.FeedbackReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_count");
+
+                    b.Property<DateTime?>("CompletedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_on_utc");
+
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("failure_code");
+
+                    b.Property<Guid>("InterviewId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("interview_id");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("language");
+
+                    b.Property<int?>("OverallScore")
+                        .HasColumnType("integer")
+                        .HasColumnName("overall_score");
+
+                    b.Property<Guid?>("PromptVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("prompt_version_id");
+
+                    b.Property<DateTime>("RequestedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_on_utc");
+
+                    b.Property<int?>("RiskLevel")
+                        .HasColumnType("integer")
+                        .HasColumnName("risk_level");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Summary")
+                        .HasColumnType("text")
+                        .HasColumnName("summary");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_feedback_reports");
+
+                    b.HasIndex("InterviewId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_feedback_reports_interview_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_feedback_reports_user_id");
+
+                    b.ToTable("feedback_reports", "interviews");
+                });
+
             modelBuilder.Entity("Visanion.Modules.Interviews.Domain.InterviewTurns.InterviewTurn", b =>
                 {
                     b.Property<Guid>("Id")
@@ -129,6 +269,12 @@ namespace Visanion.Modules.Interviews.Infrastructure.Database.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("difficulty");
 
+                    b.Property<string>("FeedbackLanguage")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("feedback_language");
+
                     b.Property<DateTime?>("FinishedOnUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("finished_on_utc");
@@ -146,6 +292,10 @@ namespace Visanion.Modules.Interviews.Infrastructure.Database.Migrations
                     b.Property<int>("MaxTurns")
                         .HasColumnType("integer")
                         .HasColumnName("max_turns");
+
+                    b.Property<int>("Mode")
+                        .HasColumnType("integer")
+                        .HasColumnName("mode");
 
                     b.Property<Guid?>("PromptVersionId")
                         .HasColumnType("uuid")
@@ -178,6 +328,36 @@ namespace Visanion.Modules.Interviews.Infrastructure.Database.Migrations
                     b.ToTable("interviews", "interviews");
                 });
 
+            modelBuilder.Entity("Visanion.Modules.Interviews.Domain.AnswerReviews.AnswerReview", b =>
+                {
+                    b.HasOne("Visanion.Modules.Interviews.Domain.FeedbackReports.FeedbackReport", null)
+                        .WithMany("AnswerReviews")
+                        .HasForeignKey("FeedbackReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_answer_reviews_feedback_reports_feedback_report_id");
+                });
+
+            modelBuilder.Entity("Visanion.Modules.Interviews.Domain.FeedbackCriteria.FeedbackCriterion", b =>
+                {
+                    b.HasOne("Visanion.Modules.Interviews.Domain.FeedbackReports.FeedbackReport", null)
+                        .WithMany("Criteria")
+                        .HasForeignKey("FeedbackReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_feedback_criteria_feedback_reports_feedback_report_id");
+                });
+
+            modelBuilder.Entity("Visanion.Modules.Interviews.Domain.FeedbackReports.FeedbackReport", b =>
+                {
+                    b.HasOne("Visanion.Modules.Interviews.Domain.Interviews.Interview", null)
+                        .WithOne()
+                        .HasForeignKey("Visanion.Modules.Interviews.Domain.FeedbackReports.FeedbackReport", "InterviewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_feedback_reports_interviews_interview_id");
+                });
+
             modelBuilder.Entity("Visanion.Modules.Interviews.Domain.InterviewTurns.InterviewTurn", b =>
                 {
                     b.HasOne("Visanion.Modules.Interviews.Domain.Interviews.Interview", null)
@@ -186,6 +366,13 @@ namespace Visanion.Modules.Interviews.Infrastructure.Database.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_interview_turns_interviews_interview_id");
+                });
+
+            modelBuilder.Entity("Visanion.Modules.Interviews.Domain.FeedbackReports.FeedbackReport", b =>
+                {
+                    b.Navigation("AnswerReviews");
+
+                    b.Navigation("Criteria");
                 });
 
             modelBuilder.Entity("Visanion.Modules.Interviews.Domain.Interviews.Interview", b =>

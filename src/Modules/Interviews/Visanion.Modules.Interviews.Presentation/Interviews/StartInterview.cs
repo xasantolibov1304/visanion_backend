@@ -23,7 +23,13 @@ internal sealed class StartInterview : IEndpoint
             CancellationToken cancellationToken) =>
         {
             var result = await sender.Send(
-                new StartInterviewCommand(request.CountryCode, request.VisaTypeCode, request.Language, request.Difficulty),
+                new StartInterviewCommand(
+                    request.CountryCode,
+                    request.VisaTypeCode,
+                    request.Language,
+                    request.FeedbackLanguage ?? request.Language,
+                    request.Difficulty,
+                    request.Mode),
                 cancellationToken);
 
             return result.ToResponse();

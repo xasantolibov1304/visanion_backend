@@ -12,6 +12,8 @@ public sealed class Interview
     public string CountryCode { get; set; } = string.Empty;
     public string VisaTypeCode { get; set; } = string.Empty;
     public string Language { get; set; } = string.Empty;
+    public string FeedbackLanguage { get; set; } = string.Empty;
+    public InterviewMode Mode { get; set; }
     public InterviewDifficulty Difficulty { get; set; }
     public InterviewerKind Interviewer { get; set; }
     public Guid? PromptVersionId { get; set; }
@@ -31,7 +33,9 @@ public sealed class Interview
         string countryCode,
         string visaTypeCode,
         string language,
+        string feedbackLanguage,
         InterviewDifficulty difficulty,
+        InterviewMode mode,
         Guid promptVersionId,
         int maxTurns,
         DateTime utcNow)
@@ -43,7 +47,9 @@ public sealed class Interview
             CountryCode = countryCode,
             VisaTypeCode = visaTypeCode,
             Language = language,
+            FeedbackLanguage = feedbackLanguage,
             Difficulty = difficulty,
+            Mode = mode,
             Interviewer = InterviewerKind.Ai,
             PromptVersionId = promptVersionId,
             MaxTurns = maxTurns,
@@ -57,6 +63,9 @@ public sealed class Interview
     }
 
     public bool IsOwnedBy(Guid userId) => UserId == userId;
+
+    public IReadOnlyList<InterviewTurn> AnsweredTurns =>
+        [.. _turns.Where(turn => turn is { IsAsked: true, IsAnswered: true }).OrderBy(turn => turn.Number)];
 
     public InterviewTurn? FindTurn(Guid turnId) => _turns.Find(turn => turn.Id == turnId);
 

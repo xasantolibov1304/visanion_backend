@@ -9,4 +9,8 @@ public sealed class InterviewOptions
     public int DailyLimit { get; init; } = 3;
 
     public int ReplyMaxOutputTokens { get; init; } = 400;
+
+    public int FeedbackMaxOutputTokens { get; init; } = 4000;
+
+    public int FeedbackMaxAttempts { get; init; } = 3;
 }

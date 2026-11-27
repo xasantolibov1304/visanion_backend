@@ -10,19 +10,17 @@ using Visanion.Modules.Interviews.Application.Abstractions.Catalog;
 
 public sealed class CatalogService(ISender sender) : ICatalogService
 {
-    public async Task<Result<ConsulPrompt>> GetActiveConsulPromptAsync(
+    public Task<Result<ConsulPrompt>> GetActiveConsulPromptAsync(
         string countryCode,
         string visaTypeCode,
-        CancellationToken cancellationToken = default)
-    {
-        var prompt = await sender.Send(
-            new GetActivePromptQuery(PromptPurpose.InterviewConsul, countryCode, visaTypeCode),
-            cancellationToken);
+        CancellationToken cancellationToken = default) =>
+        GetActivePromptAsync(PromptPurpose.InterviewConsul, countryCode, visaTypeCode, cancellationToken);
 
-        return prompt.IsSuccess
-            ? new ConsulPrompt(prompt.Data.Id, prompt.Data.Text)
-            : Result.Failure<ConsulPrompt>(prompt.Error);
-    }
+    public Task<Result<ConsulPrompt>> GetActiveFeedbackPromptAsync(
+        string countryCode,
+        string visaTypeCode,
+        CancellationToken cancellationToken = default) =>
+        GetActivePromptAsync(PromptPurpose.InterviewFeedback, countryCode, visaTypeCode, cancellationToken);
 
     public async Task<Result<ConsulPrompt>> GetPromptAsync(Guid promptVersionId, CancellationToken cancellationToken = default)
     {
@@ -46,5 +44,18 @@ public sealed class CatalogService(ISender sender) : ICatalogService
         return questions.IsSuccess
             ? Result.Success<IReadOnlyList<string>>([.. questions.Data.Select(question => question.Text)])
             : Result.Failure<IReadOnlyList<string>>(questions.Error);
+    }
+
+    private async Task<Result<ConsulPrompt>> GetActivePromptAsync(
+        PromptPurpose purpose,
+        string countryCode,
+        string visaTypeCode,
+        CancellationToken cancellationToken)
+    {
+        var prompt = await sender.Send(new GetActivePromptQuery(purpose, countryCode, visaTypeCode), cancellationToken);
+
+        return prompt.IsSuccess
+            ? new ConsulPrompt(prompt.Data.Id, prompt.Data.Text)
+            : Result.Failure<ConsulPrompt>(prompt.Error);
     }
 }

@@ -17,6 +17,8 @@ internal sealed class InterviewConfiguration : IEntityTypeConfiguration<Intervie
         builder.Property(x => x.CountryCode).HasMaxLength(InterviewLimits.CountryCodeLength).IsFixedLength().IsRequired();
         builder.Property(x => x.VisaTypeCode).HasMaxLength(InterviewLimits.VisaTypeCodeMaxLength).IsRequired();
         builder.Property(x => x.Language).HasMaxLength(InterviewLimits.LanguageMaxLength).IsRequired();
+        builder.Property(x => x.FeedbackLanguage).HasMaxLength(InterviewLimits.LanguageMaxLength).IsRequired();
+        builder.Property(x => x.Mode).IsRequired();
         builder.Property(x => x.Difficulty).IsRequired();
         builder.Property(x => x.Interviewer).IsRequired();
         builder.Property(x => x.MaxTurns).IsRequired();
@@ -29,6 +31,7 @@ internal sealed class InterviewConfiguration : IEntityTypeConfiguration<Intervie
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.Navigation(x => x.Turns).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Ignore(x => x.AnsweredTurns);
 
         builder.HasIndex(x => new { x.UserId, x.StartedOnUtc });
     }

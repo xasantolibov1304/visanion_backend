@@ -35,6 +35,8 @@ public class LanguageModelTests
 
         """;
 
+    private const string Schema = "{\"type\":\"object\"}";
+
     private static readonly ModelRequest Request = new(
         ModelTier.Fast,
         "You are a consul.",
@@ -69,6 +71,26 @@ public class LanguageModelTests
         Assert.EndsWith("models/gemini-fast:streamGenerateContent?alt=sse", handler.Requests[0].RequestUri!.ToString());
         Assert.Contains("\"maxOutputTokens\":1224", handler.RequestBodies[0]);
         Assert.Contains("\"systemInstruction\":{\"parts\":[{\"text\":\"You are a consul.\"}]}", handler.RequestBodies[0]);
+    }
+
+    [Fact]
+    public async Task Anthropic_AsksForStructuredOutputWhenASchemaIsGiven()
+    {
+        var handler = new FakeHttpHandler { ResponseBody = AnthropicStream };
+
+        await Anthropic(handler).CompleteAsync(Request with { OutputJsonSchema = Schema });
+
+        Assert.Contains("\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":" + Schema + "}}", handler.RequestBodies[0]);
+    }
+
+    [Fact]
+    public async Task Gemini_AsksForJsonWhenASchemaIsGiven()
+    {
+        var handler = new FakeHttpHandler { ResponseBody = GeminiStream };
+
+        await Gemini(handler).CompleteAsync(Request with { OutputJsonSchema = Schema });
+
+        Assert.Contains("\"responseMimeType\":\"application/json\",\"responseJsonSchema\":" + Schema, handler.RequestBodies[0]);
     }
 
     [Fact]

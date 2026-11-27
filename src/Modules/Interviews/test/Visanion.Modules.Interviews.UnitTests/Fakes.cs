@@ -12,15 +12,24 @@ using Visanion.Modules.Interviews.Application.Abstractions.Data;
 using Visanion.Modules.Interviews.Application.Abstractions.Events;
 using Visanion.Modules.Interviews.Application.Abstractions.Users;
 using Visanion.Modules.Interviews.Application.Interviews;
+using Visanion.Modules.Interviews.Application.Abstractions.Speech;
+using Visanion.Modules.Interviews.Domain.FeedbackReports;
 using Visanion.Modules.Interviews.Domain.Interviews;
 
 internal static class TestData
 {
     public static readonly DateTime StartedOnUtc = new(2026, 1, 1, 8, 0, 0, DateTimeKind.Utc);
     public static readonly Guid PromptVersionId = Guid.NewGuid();
+    public static readonly Guid FeedbackPromptVersionId = Guid.NewGuid();
 
     public static IOptions<InterviewOptions> Options(int maxTurns = 3) =>
-        Microsoft.Extensions.Options.Options.Create(new InterviewOptions { MaxTurns = maxTurns, ReplyMaxOutputTokens = 300 });
+        Microsoft.Extensions.Options.Options.Create(new InterviewOptions
+        {
+            MaxTurns = maxTurns,
+            ReplyMaxOutputTokens = 300,
+            FeedbackMaxOutputTokens = 3000,
+            FeedbackMaxAttempts = 2
+        });
 
     public static async Task<List<T>> ToListAsync<T>(IAsyncEnumerable<T> items)
     {
@@ -80,7 +89,9 @@ internal sealed class FakeInterviewRepository : IInterviewRepository
             "US",
             "F-1",
             "en",
+            "uz",
             InterviewDifficulty.Normal,
+            InterviewMode.Text,
             TestData.PromptVersionId,
             maxTurns,
             TestData.StartedOnUtc);
@@ -132,6 +143,16 @@ internal sealed class FakeCatalogService : ICatalogService
         string visaTypeCode,
         CancellationToken cancellationToken = default) =>
         Task.FromResult(Prompt());
+
+    public bool HasFeedbackPrompt { get; set; } = true;
+
+    public Task<Result<ConsulPrompt>> GetActiveFeedbackPromptAsync(
+        string countryCode,
+        string visaTypeCode,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(HasFeedbackPrompt
+            ? new ConsulPrompt(TestData.FeedbackPromptVersionId, "Feedback in {{feedback_language}} for {{visa_type}}")
+            : Result.Failure<ConsulPrompt>(Unavailable));
 
     public Task<Result<ConsulPrompt>> GetPromptAsync(Guid promptVersionId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Prompt());
@@ -190,5 +211,47 @@ internal sealed class FakeLanguageModel : ILanguageModel
             await Task.Yield();
             yield return chunk;
         }
+    }
+}
+
+internal sealed class FakeFeedbackReportRepository : IFeedbackReportRepository
+{
+    private readonly List<FeedbackReport> _reports = [];
+
+    public IReadOnlyCollection<FeedbackReport> Reports => _reports;
+
+    public Task<FeedbackReport?> GetByInterviewIdAsync(Guid interviewId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_reports.SingleOrDefault(report => report.InterviewId == interviewId));
+
+    public void Insert(FeedbackReport report) => _reports.Add(report);
+}
+
+internal sealed class FakeSpeechToText : ISpeechToText
+{
+    public Result<Transcript> Result { get; set; } = new Transcript("  I want to study data science.  ", FakeLanguageModel.Usage);
+
+    public int CallCount { get; private set; }
+
+    public Task<Result<Transcript>> TranscribeAsync(
+        SpeechAudio audio,
+        string language,
+        CancellationToken cancellationToken = default)
+    {
+        CallCount++;
+        return Task.FromResult(Result);
+    }
+}
+
+internal sealed class FakeTextToSpeech : ITextToSpeech
+{
+    public string? SpokenText { get; private set; }
+
+    public Task<Result<SynthesizedSpeech>> SynthesizeAsync(
+        string text,
+        string language,
+        CancellationToken cancellationToken = default)
+    {
+        SpokenText = text;
+        return Task.FromResult(Result.Success(new SynthesizedSpeech([1, 2, 3], "audio/wav", FakeLanguageModel.Usage)));
     }
 }

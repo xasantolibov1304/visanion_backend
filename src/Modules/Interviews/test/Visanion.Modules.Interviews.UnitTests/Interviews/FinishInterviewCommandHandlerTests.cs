@@ -8,6 +8,7 @@ using Visanion.Modules.Interviews.IntegrationEvents;
 public class FinishInterviewCommandHandlerTests
 {
     private readonly FakeInterviewRepository _interviews = new();
+    private readonly FakeFeedbackReportRepository _feedbackReports = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeCurrentUser _currentUser = new();
     private readonly FakeClock _clock = new();
@@ -57,5 +58,5 @@ public class FinishInterviewCommandHandlerTests
         Assert.Equal(0, _unitOfWork.SaveCount);
     }
 
-    private FinishInterviewCommandHandler Handler() => new(_unitOfWork, _interviews, _currentUser, _outbox, _clock);
+    private FinishInterviewCommandHandler Handler() => new(_unitOfWork, _interviews, _feedbackReports, _currentUser, _outbox, _clock);
 }

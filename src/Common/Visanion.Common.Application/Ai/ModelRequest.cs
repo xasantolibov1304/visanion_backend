@@ -4,4 +4,5 @@ public sealed record ModelRequest(
     ModelTier Tier,
     string SystemPrompt,
     IReadOnlyList<ModelMessage> Messages,
-    int MaxOutputTokens);
+    int MaxOutputTokens,
+    string? OutputJsonSchema = null);

@@ -1087,7 +1087,8 @@ cost in `billing.ai_usage` and counts it against the user's quotas. Prices per m
 
 ## 11. Background work
 
-- Slow work never runs inside a user request, except the interview stream (10.4).
+- Slow work never runs inside a user request, except the interview stream (10.4) and the voice turn
+  (transcribing an answer, speaking a question), which keep no audio.
 - The pattern: the handler saves the record in a pending state and adds an event to the outbox; the module's own
   integration event handler sends the command that does the slow work. The outbox processor runs on Hangfire.
   - upload a document → `DocumentUploaded` → `AnalyzeDocumentCommand`

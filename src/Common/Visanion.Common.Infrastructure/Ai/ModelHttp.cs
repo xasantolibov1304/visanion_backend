@@ -2,7 +2,7 @@ namespace Visanion.Common.Infrastructure.Ai;
 
 using System.Net;
 using System.Text;
-using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Visanion.Common.Application.Ai;
 using Visanion.Common.Domain;
@@ -23,8 +23,8 @@ internal static partial class ModelHttp
         (HttpStatusCode)529
     ];
 
-    internal static StringContent JsonContent(object body, JsonSerializerOptions serializerOptions) =>
-        new(JsonSerializer.Serialize(body, serializerOptions), Encoding.UTF8, JsonMediaType);
+    internal static StringContent JsonContent(JsonNode body) =>
+        new(body.ToJsonString(), Encoding.UTF8, JsonMediaType);
 
     internal static async Task<Result<SseStream>> OpenStreamAsync(
         HttpClient httpClient,

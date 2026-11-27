@@ -7,6 +7,9 @@ using Visanion.Modules.Interviews.IntegrationEvents;
 internal static class InterviewIntegrationEvents
 {
     internal const string ConsulTurnPurpose = "InterviewConsul";
+    internal const string FeedbackPurpose = "InterviewFeedback";
+    internal const string TranscriptionPurpose = "AnswerTranscription";
+    internal const string SpeechPurpose = "QuestionSpeech";
 
     internal static InterviewFinishedIntegrationEvent Finished(Interview interview, DateTime utcNow) =>
         new(
@@ -18,13 +21,20 @@ internal static class InterviewIntegrationEvents
             interview.VisaTypeCode,
             interview.Interviewer.ToString());
 
-    internal static AiUsageRecordedIntegrationEvent ConsulTurnUsage(Interview interview, ModelUsage usage, DateTime utcNow) =>
+    internal static FeedbackRequestedIntegrationEvent FeedbackRequested(Guid interviewId, Guid userId, DateTime utcNow) =>
+        new(Guid.NewGuid(), utcNow, interviewId, userId);
+
+    internal static AiUsageRecordedIntegrationEvent AiUsage(
+        Interview interview,
+        string purpose,
+        ModelUsage usage,
+        DateTime utcNow) =>
         new(
             Guid.NewGuid(),
             utcNow,
             interview.UserId,
             interview.Id,
-            ConsulTurnPurpose,
+            purpose,
             usage.ModelId,
             usage.InputTokens,
             usage.OutputTokens,

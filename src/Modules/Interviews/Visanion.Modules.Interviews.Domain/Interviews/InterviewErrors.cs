@@ -69,4 +69,34 @@ public static class InterviewErrors
         en: "The AI consul is not answering right now. Please try again in a minute.",
         uz: "AI konsul hozir javob bermayapti. Bir daqiqadan keyin qayta urinib ko'ring.",
         ru: "ИИ-консул сейчас не отвечает. Попробуйте ещё раз через минуту.");
+
+    public static readonly Error SpeechUnavailable = Error.Failure(
+        "Interview.SpeechUnavailable",
+        en: "Voice mode is not working right now. You can type your answer instead.",
+        uz: "Ovozli rejim hozir ishlamayapti. Javobingizni yozib yuborishingiz mumkin.",
+        ru: "Голосовой режим сейчас не работает. Вы можете ввести ответ текстом.");
+
+    public static readonly Error SpeechNotRecognized = Error.Problem(
+        "Interview.SpeechNotRecognized",
+        en: "We could not make out any words in the recording. Please try again a little closer to the microphone.",
+        uz: "Yozuvda so'zlarni aniqlay olmadik. Mikrofonga yaqinroq bo'lib, qayta urinib ko'ring.",
+        ru: "Не удалось разобрать слова в записи. Попробуйте ещё раз, говоря ближе к микрофону.");
+
+    public static readonly Error AudioFormatUnsupported = Error.Problem(
+        "Interview.AudioFormatUnsupported",
+        en: "This audio format is not supported. Record in WebM, Ogg, MP3, MP4, WAV, AAC or FLAC.",
+        uz: "Bu audio format qo'llab-quvvatlanmaydi. WebM, Ogg, MP3, MP4, WAV, AAC yoki FLAC formatida yozing.",
+        ru: "Этот формат аудио не поддерживается. Записывайте в WebM, Ogg, MP3, MP4, WAV, AAC или FLAC.");
+
+    public static readonly Error AudioTooLarge = Error.Problem(
+        "Interview.AudioTooLarge",
+        en: "The recording is too long. Keep each answer under two minutes.",
+        uz: "Yozuv juda uzun. Har bir javobni ikki daqiqadan qisqa qiling.",
+        ru: "Запись слишком длинная. Отвечайте не дольше двух минут.");
+
+    public static readonly Error QuestionNotAsked = Error.Conflict(
+        "Interview.QuestionNotAsked",
+        en: "The consul has not asked this question yet.",
+        uz: "Konsul bu savolni hali bermagan.",
+        ru: "Консул ещё не задал этот вопрос.");
 }

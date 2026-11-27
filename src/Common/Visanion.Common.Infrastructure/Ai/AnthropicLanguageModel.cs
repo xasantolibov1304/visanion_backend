@@ -1,6 +1,6 @@
 namespace Visanion.Common.Infrastructure.Ai;
 
-using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Visanion.Common.Application.Ai;
@@ -15,11 +15,6 @@ internal sealed class AnthropicLanguageModel(
     private const string ApiKeyHeader = "x-api-key";
     private const string VersionHeader = "anthropic-version";
     private const string ApiVersion = "2023-06-01";
-
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
-    };
 
     public Task<Result<ModelReply>> CompleteAsync(ModelRequest request, CancellationToken cancellationToken = default) =>
         ModelReplies.CollectAsync(StreamAsync(request, cancellationToken), cancellationToken);
@@ -38,26 +33,46 @@ internal sealed class AnthropicLanguageModel(
             cancellationToken);
     }
 
-    internal static object CreateBody(ModelRequest request, string model) =>
-        new
+    internal static JsonObject CreateBody(ModelRequest request, string model, int reasoningTokenAllowance)
+    {
+        var body = new JsonObject
         {
-            Model = model,
-            MaxTokens = request.MaxOutputTokens,
-            Stream = true,
-            System = new[]
+            ["model"] = model,
+            ["max_tokens"] = request.MaxOutputTokens + reasoningTokenAllowance,
+            ["stream"] = true,
+            ["system"] = new JsonArray(new JsonObject
             {
-                new { Type = "text", Text = request.SystemPrompt, CacheControl = new { Type = "ephemeral" } }
-            },
-            Messages = request.Messages
-                .Select(message => new { Role = message.Role == ModelRole.User ? "user" : "assistant", Content = message.Text })
-                .ToArray()
+                ["type"] = "text",
+                ["text"] = request.SystemPrompt,
+                ["cache_control"] = new JsonObject { ["type"] = "ephemeral" }
+            }),
+            ["messages"] = new JsonArray([.. request.Messages.Select(message => (JsonNode)new JsonObject
+            {
+                ["role"] = message.Role == ModelRole.User ? "user" : "assistant",
+                ["content"] = message.Text
+            })])
         };
+
+        if (request.OutputJsonSchema is not null)
+        {
+            body["output_config"] = new JsonObject
+            {
+                ["format"] = new JsonObject
+                {
+                    ["type"] = "json_schema",
+                    ["schema"] = JsonNode.Parse(request.OutputJsonSchema)
+                }
+            };
+        }
+
+        return body;
+    }
 
     private static HttpRequestMessage CreateHttpRequest(ModelRequest request, AiProviderOptions provider, string model)
     {
         var httpRequest = new HttpRequestMessage(HttpMethod.Post, MessagesPath)
         {
-            Content = ModelHttp.JsonContent(CreateBody(request, model), SerializerOptions)
+            Content = ModelHttp.JsonContent(CreateBody(request, model, provider.ReasoningTokenAllowance))
         };
 
         httpRequest.Headers.Add(ApiKeyHeader, provider.ApiKey);

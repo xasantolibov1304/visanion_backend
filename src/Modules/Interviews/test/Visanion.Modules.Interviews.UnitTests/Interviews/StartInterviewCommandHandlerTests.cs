@@ -7,7 +7,7 @@ using Visanion.Modules.Interviews.Domain.Interviews;
 
 public class StartInterviewCommandHandlerTests
 {
-    private static readonly StartInterviewCommand Command = new("US", "F-1", "en", InterviewDifficulty.Hard);
+    private static readonly StartInterviewCommand Command = new("US", "F-1", "en", "uz", InterviewDifficulty.Hard, InterviewMode.Voice);
 
     private readonly FakeInterviewRepository _interviews = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
@@ -35,6 +35,8 @@ public class StartInterviewCommandHandlerTests
         Assert.Equal(InterviewerKind.Ai, interview.Interviewer);
         Assert.Equal(TestData.PromptVersionId, interview.PromptVersionId);
         Assert.Equal(5, interview.MaxTurns);
+        Assert.Equal(InterviewMode.Voice, interview.Mode);
+        Assert.Equal("uz", interview.FeedbackLanguage);
         Assert.Equal(_clock.UtcNow, interview.StartedOnUtc);
         Assert.False(interview.CurrentTurn.IsAsked);
         Assert.Equal(1, _unitOfWork.SaveCount);

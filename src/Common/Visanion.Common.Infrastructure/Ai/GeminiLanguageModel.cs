@@ -1,6 +1,6 @@
 namespace Visanion.Common.Infrastructure.Ai;
 
-using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Visanion.Common.Application.Ai;
@@ -12,8 +12,6 @@ internal sealed class GeminiLanguageModel(
     ILogger<GeminiLanguageModel> logger) : ILanguageModel
 {
     private const string ApiKeyHeader = "x-goog-api-key";
-
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
 
     public Task<Result<ModelReply>> CompleteAsync(ModelRequest request, CancellationToken cancellationToken = default) =>
         ModelReplies.CollectAsync(StreamAsync(request, cancellationToken), cancellationToken);
@@ -32,19 +30,30 @@ internal sealed class GeminiLanguageModel(
             cancellationToken);
     }
 
-    internal static object CreateBody(ModelRequest request, int reasoningTokenAllowance) =>
-        new
+    internal static JsonObject CreateBody(ModelRequest request, int reasoningTokenAllowance)
+    {
+        var generationConfig = new JsonObject
         {
-            SystemInstruction = new { Parts = new[] { new { Text = request.SystemPrompt } } },
-            Contents = request.Messages
-                .Select(message => new
-                {
-                    Role = message.Role == ModelRole.User ? "user" : "model",
-                    Parts = new[] { new { message.Text } }
-                })
-                .ToArray(),
-            GenerationConfig = new { MaxOutputTokens = request.MaxOutputTokens + reasoningTokenAllowance }
+            ["maxOutputTokens"] = request.MaxOutputTokens + reasoningTokenAllowance
         };
+
+        if (request.OutputJsonSchema is not null)
+        {
+            generationConfig["responseMimeType"] = "application/json";
+            generationConfig["responseJsonSchema"] = JsonNode.Parse(request.OutputJsonSchema);
+        }
+
+        return new JsonObject
+        {
+            ["systemInstruction"] = new JsonObject { ["parts"] = GeminiParts.Text(request.SystemPrompt) },
+            ["contents"] = new JsonArray([.. request.Messages.Select(message => (JsonNode)new JsonObject
+            {
+                ["role"] = message.Role == ModelRole.User ? "user" : "model",
+                ["parts"] = GeminiParts.Text(message.Text)
+            })]),
+            ["generationConfig"] = generationConfig
+        };
+    }
 
     private static HttpRequestMessage CreateHttpRequest(ModelRequest request, AiProviderOptions provider, string model)
     {
@@ -52,7 +61,7 @@ internal sealed class GeminiLanguageModel(
 
         var httpRequest = new HttpRequestMessage(HttpMethod.Post, path)
         {
-            Content = ModelHttp.JsonContent(CreateBody(request, provider.ReasoningTokenAllowance), SerializerOptions)
+            Content = ModelHttp.JsonContent(CreateBody(request, provider.ReasoningTokenAllowance))
         };
 
         httpRequest.Headers.Add(ApiKeyHeader, provider.ApiKey);

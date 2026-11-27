@@ -119,7 +119,7 @@ internal sealed class StreamConsulReplyCommandHandler(
             return asked;
         }
 
-        eventOutbox.Add(InterviewIntegrationEvents.ConsulTurnUsage(interview, usage, utcNow));
+        eventOutbox.Add(InterviewIntegrationEvents.AiUsage(interview, InterviewIntegrationEvents.ConsulTurnPurpose, usage, utcNow));
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

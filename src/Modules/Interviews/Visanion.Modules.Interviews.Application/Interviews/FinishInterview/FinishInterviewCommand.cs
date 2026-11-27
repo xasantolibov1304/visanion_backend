@@ -6,6 +6,7 @@ using Visanion.Common.Domain;
 using Visanion.Modules.Interviews.Application.Abstractions.Authentication;
 using Visanion.Modules.Interviews.Application.Abstractions.Data;
 using Visanion.Modules.Interviews.Application.Abstractions.Events;
+using Visanion.Modules.Interviews.Domain.FeedbackReports;
 using Visanion.Modules.Interviews.Domain.Interviews;
 
 public sealed record FinishInterviewCommand(Guid InterviewId) : ICommand;
@@ -13,6 +14,7 @@ public sealed record FinishInterviewCommand(Guid InterviewId) : ICommand;
 internal sealed class FinishInterviewCommandHandler(
     IUnitOfWork unitOfWork,
     IInterviewRepository repository,
+    IFeedbackReportRepository feedbackReports,
     ICurrentUser currentUser,
     IEventOutbox eventOutbox,
     IDateTimeProvider dateTimeProvider) : ICommandHandler<FinishInterviewCommand>
@@ -33,7 +35,7 @@ internal sealed class FinishInterviewCommandHandler(
             return finished;
         }
 
-        eventOutbox.Add(InterviewIntegrationEvents.Finished(interview, utcNow));
+        InterviewCompletion.Record(interview, feedbackReports, eventOutbox, utcNow);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

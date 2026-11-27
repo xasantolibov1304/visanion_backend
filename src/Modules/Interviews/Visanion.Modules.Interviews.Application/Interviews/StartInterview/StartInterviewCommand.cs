@@ -15,7 +15,9 @@ public sealed record StartInterviewCommand(
     string CountryCode,
     string VisaTypeCode,
     string Language,
-    InterviewDifficulty Difficulty) : ICommand<StartInterviewResponse>;
+    string FeedbackLanguage,
+    InterviewDifficulty Difficulty,
+    InterviewMode Mode) : ICommand<StartInterviewResponse>;
 
 internal sealed class StartInterviewCommandHandler(
     IUnitOfWork unitOfWork,
@@ -64,7 +66,9 @@ internal sealed class StartInterviewCommandHandler(
             request.CountryCode,
             request.VisaTypeCode,
             request.Language,
+            request.FeedbackLanguage,
             request.Difficulty,
+            request.Mode,
             prompt.Data.Id,
             options.Value.MaxTurns,
             dateTimeProvider.UtcNow);

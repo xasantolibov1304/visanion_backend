@@ -43,13 +43,15 @@ internal static class InterviewPromptRenderer
         return messages;
     }
 
-    internal static string WrapAnswer(string answer) =>
-        $"<answer>{answer.Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal)}</answer>";
+    internal static string WrapAnswer(string answer) => $"<answer>{Escape(answer)}</answer>";
+
+    internal static string Escape(string text) =>
+        text.Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal);
 
     private static string RenderQuestions(IReadOnlyList<string> questions) =>
         string.Join('\n', questions.Select((question, index) => $"{index + 1}. {question}"));
 
-    private static string RenderProfile(ApplicantProfile profile)
+    internal static string RenderProfile(ApplicantProfile profile)
     {
         var lines = new List<string> { $"Citizenship: {profile.CountryCode}" };
 

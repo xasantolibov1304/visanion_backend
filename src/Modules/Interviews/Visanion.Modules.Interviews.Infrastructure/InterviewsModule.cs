@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Visanion.Common.Infrastructure.Ai;
+using Visanion.Common.Infrastructure.EventBus;
 using Visanion.Common.Infrastructure.Outbox;
 using Visanion.Common.Presentation.Endpoints;
 using Visanion.Modules.Interviews.Application.Abstractions.Authentication;
@@ -11,16 +13,21 @@ using Visanion.Modules.Interviews.Application.Abstractions.Billing;
 using Visanion.Modules.Interviews.Application.Abstractions.Catalog;
 using Visanion.Modules.Interviews.Application.Abstractions.Data;
 using Visanion.Modules.Interviews.Application.Abstractions.Events;
+using Visanion.Modules.Interviews.Application.Abstractions.Speech;
 using Visanion.Modules.Interviews.Application.Abstractions.Users;
+using Visanion.Modules.Interviews.Application.FeedbackReports.Prompts;
 using Visanion.Modules.Interviews.Application.Interviews;
 using Visanion.Modules.Interviews.Application.Interviews.Prompts;
 using Visanion.Modules.Interviews.Catalog;
+using Visanion.Modules.Interviews.Domain.FeedbackReports;
 using Visanion.Modules.Interviews.Domain.Interviews;
 using Visanion.Modules.Interviews.Infrastructure.Authentication;
 using Visanion.Modules.Interviews.Infrastructure.Billing;
 using Visanion.Modules.Interviews.Infrastructure.Database;
 using Visanion.Modules.Interviews.Infrastructure.Events;
+using Visanion.Modules.Interviews.Infrastructure.FeedbackReports;
 using Visanion.Modules.Interviews.Infrastructure.Interviews;
+using Visanion.Modules.Interviews.Infrastructure.Speech;
 using Visanion.Modules.Interviews.Users;
 
 public static class InterviewsModule
@@ -30,6 +37,8 @@ public static class InterviewsModule
         services.AddInfrastructure(configuration);
 
         services.AddEndpoints(Presentation.AssemblyReference.Assembly);
+
+        services.AddIntegrationEventHandlers(Presentation.AssemblyReference.Assembly);
 
         return services;
     }
@@ -51,12 +60,34 @@ public static class InterviewsModule
 
         services.AddScoped<IInterviewRepository, InterviewRepository>();
         services.AddScoped<IEventOutbox, EventOutbox>();
+        services.AddScoped<IFeedbackReportRepository, FeedbackReportRepository>();
         services.AddScoped<ConsulRequestBuilder>();
+        services.AddScoped<FeedbackRequestBuilder>();
+
+        services.AddSpeech(configuration);
 
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IUsersService, UsersService>();
         services.AddScoped<IBillingService, DailyLimitBillingService>();
 
         services.AddOutboxProcessor(Schemas.Interviews);
+    }
+
+    private static void AddSpeech(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(SpeechOptions.SectionName);
+        var speech = section.Get<SpeechOptions>() ?? new SpeechOptions();
+        var gemini = configuration.GetSection(AiOptions.SectionName).Get<AiOptions>()?.Gemini ?? new AiProviderOptions();
+
+        services.Configure<SpeechOptions>(section);
+
+        services.AddHttpClient<GeminiSpeechClient>(client =>
+        {
+            client.BaseAddress = new Uri(gemini.BaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(speech.TimeoutSeconds);
+        });
+
+        services.AddScoped<ISpeechToText, GeminiSpeechToText>();
+        services.AddScoped<ITextToSpeech, GeminiTextToSpeech>();
     }
 }
