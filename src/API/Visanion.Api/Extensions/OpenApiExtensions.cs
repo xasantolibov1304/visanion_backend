@@ -1,5 +1,7 @@
 namespace Visanion.Api.Extensions;
 
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
@@ -18,6 +20,7 @@ internal static class OpenApiExtensions
                 return Task.CompletedTask;
             });
             options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+            options.AddSchemaTransformer<StringEnumSchemaTransformer>();
         });
 
     internal static WebApplication MapOpenApiDocumentation(this WebApplication app)
@@ -64,5 +67,24 @@ internal static class OpenApiExtensions
 
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class StringEnumSchemaTransformer : IOpenApiSchemaTransformer
+    {
+        public Task TransformAsync(
+            OpenApiSchema schema,
+            OpenApiSchemaTransformerContext context,
+            CancellationToken cancellationToken)
+        {
+            if (schema.Type is null && schema.Enum is { Count: > 0 } values && values.All(IsString))
+            {
+                schema.Type = JsonSchemaType.String;
+            }
+
+            return Task.CompletedTask;
+        }
+
+        private static bool IsString(JsonNode? value) =>
+            value?.GetValueKind() == JsonValueKind.String;
     }
 }

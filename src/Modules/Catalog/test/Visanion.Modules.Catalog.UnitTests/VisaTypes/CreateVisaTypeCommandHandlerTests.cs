@@ -17,14 +17,29 @@ public class CreateVisaTypeCommandHandlerTests
     {
         var country = _countries.Add("US");
 
-        var result = await Handler().Handle(new CreateVisaTypeCommand(country.Id, "F-1", TestData.English("Student visa")), default);
+        var result = await Handler().Handle(Command(country.Id), default);
 
         Assert.True(result.IsSuccess);
         var visaType = Assert.Single(_visaTypes.VisaTypes);
         Assert.Equal(country.Id, visaType.CountryId);
         Assert.Equal("F-1", visaType.Code);
         Assert.False(visaType.IsActive);
+        Assert.Empty(visaType.RequiredDocumentKinds);
         Assert.Equal(1, _unitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public async Task Handle_SavesTheRequiredDocumentKinds()
+    {
+        var country = _countries.Add("US");
+
+        var result = await Handler().Handle(
+            Command(country.Id) with { RequiredDocumentKinds = [RequiredDocumentKind.Passport, RequiredDocumentKind.AdmissionLetter] },
+            default);
+
+        Assert.True(result.IsSuccess);
+        var visaType = Assert.Single(_visaTypes.VisaTypes);
+        Assert.Equal([RequiredDocumentKind.Passport, RequiredDocumentKind.AdmissionLetter], visaType.RequiredDocumentKinds);
     }
 
     [Fact]
@@ -34,7 +49,7 @@ public class CreateVisaTypeCommandHandlerTests
         var ca = _countries.Add("CA");
         _visaTypes.Add(us.Id, "F-1");
 
-        var result = await Handler().Handle(new CreateVisaTypeCommand(ca.Id, "F-1", TestData.English("Study permit")), default);
+        var result = await Handler().Handle(Command(ca.Id), default);
 
         Assert.True(result.IsSuccess);
     }
@@ -42,7 +57,7 @@ public class CreateVisaTypeCommandHandlerTests
     [Fact]
     public async Task Handle_WhenTheCountryIsMissing_ReportsCountryNotFound()
     {
-        var result = await Handler().Handle(new CreateVisaTypeCommand(Guid.NewGuid(), "F-1", TestData.English("Student visa")), default);
+        var result = await Handler().Handle(Command(Guid.NewGuid()), default);
 
         Assert.Equal(CountryErrors.NotFound, result.Error);
         Assert.Equal(0, _unitOfWork.SaveCount);
@@ -54,11 +69,14 @@ public class CreateVisaTypeCommandHandlerTests
         var country = _countries.Add("US");
         _visaTypes.Add(country.Id, "F-1");
 
-        var result = await Handler().Handle(new CreateVisaTypeCommand(country.Id, "F-1", TestData.English("Student visa")), default);
+        var result = await Handler().Handle(Command(country.Id), default);
 
         Assert.Equal(VisaTypeErrors.CodeTaken, result.Error);
         Assert.Equal(0, _unitOfWork.SaveCount);
     }
+
+    private static CreateVisaTypeCommand Command(Guid countryId) =>
+        new(countryId, "F-1", TestData.English("Student visa"), []);
 
     private CreateVisaTypeCommandHandler Handler() => new(_unitOfWork, _visaTypes, _countries, _clock);
 }

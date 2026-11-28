@@ -23,9 +23,10 @@ internal sealed class GetVisaTypesQueryHandler(IDbConnectionFactory dbConnection
     private const string VisaTypesSql =
         $"""
         SELECT
-            v.id AS {nameof(VisaTypeResponse.Id)},
-            v.code AS {nameof(VisaTypeResponse.Code)},
-            COALESCE(t.name, d.name) AS {nameof(VisaTypeResponse.Name)}
+            v.id AS {nameof(VisaTypeRow.Id)},
+            v.code AS {nameof(VisaTypeRow.Code)},
+            COALESCE(t.name, d.name) AS {nameof(VisaTypeRow.Name)},
+            v.required_document_kinds AS {nameof(VisaTypeRow.RequiredDocumentKinds)}
         FROM catalog.visa_types v
         JOIN catalog.visa_type_translations d ON d.visa_type_id = v.id AND d.locale = @DefaultLocale
         LEFT JOIN catalog.visa_type_translations t ON t.visa_type_id = v.id AND t.locale = @Locale
@@ -46,12 +47,23 @@ internal sealed class GetVisaTypesQueryHandler(IDbConnectionFactory dbConnection
             return Result.Failure<IReadOnlyList<VisaTypeResponse>>(CountryErrors.NotFound);
         }
 
-        var visaTypes = await connection.QueryAsync<VisaTypeResponse>(
+        var rows = await connection.QueryAsync<VisaTypeRow>(
             new CommandDefinition(
                 VisaTypesSql,
                 new { CountryId = countryId, request.Locale, DefaultLocale = Locales.Default },
                 cancellationToken: cancellationToken));
 
-        return visaTypes.AsList();
+        return rows.Select(ToResponse).ToList();
+    }
+
+    private static VisaTypeResponse ToResponse(VisaTypeRow row) =>
+        new(row.Id, row.Code, row.Name, RequiredDocumentKindNames.Parse(row.RequiredDocumentKinds));
+
+    private sealed class VisaTypeRow
+    {
+        public Guid Id { get; init; }
+        public string Code { get; init; } = string.Empty;
+        public string Name { get; init; } = string.Empty;
+        public string[] RequiredDocumentKinds { get; init; } = [];
     }
 }

@@ -11,7 +11,8 @@ using Visanion.Modules.Catalog.Domain.VisaTypes;
 public sealed record CreateVisaTypeCommand(
     Guid CountryId,
     string Code,
-    IReadOnlyDictionary<string, string> Names) : ICommand<Guid>;
+    IReadOnlyDictionary<string, string> Names,
+    IReadOnlyCollection<RequiredDocumentKind> RequiredDocumentKinds) : ICommand<Guid>;
 
 internal sealed class CreateVisaTypeCommandHandler(
     IUnitOfWork unitOfWork,
@@ -31,7 +32,12 @@ internal sealed class CreateVisaTypeCommandHandler(
             return Result.Failure<Guid>(VisaTypeErrors.CodeTaken);
         }
 
-        var visaType = VisaType.Create(request.CountryId, request.Code, request.Names.Trimmed(), dateTimeProvider.UtcNow);
+        var visaType = VisaType.Create(
+            request.CountryId,
+            request.Code,
+            request.Names.Trimmed(),
+            request.RequiredDocumentKinds,
+            dateTimeProvider.UtcNow);
 
         repository.Insert(visaType);
 

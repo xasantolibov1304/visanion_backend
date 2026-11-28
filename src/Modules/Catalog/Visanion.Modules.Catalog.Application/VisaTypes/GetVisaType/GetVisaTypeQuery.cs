@@ -15,12 +15,13 @@ internal sealed class GetVisaTypeQueryHandler(IDbConnectionFactory dbConnectionF
     private const string VisaTypeSql =
         $"""
         SELECT
-            v.id AS {nameof(VisaTypeDetailsResponse.Id)},
-            v.country_id AS {nameof(VisaTypeDetailsResponse.CountryId)},
-            v.code AS {nameof(VisaTypeDetailsResponse.Code)},
-            v.is_active AS {nameof(VisaTypeDetailsResponse.IsActive)},
-            v.created_on_utc AS {nameof(VisaTypeDetailsResponse.CreatedOnUtc)},
-            v.updated_on_utc AS {nameof(VisaTypeDetailsResponse.UpdatedOnUtc)}
+            v.id AS {nameof(VisaTypeRow.Id)},
+            v.country_id AS {nameof(VisaTypeRow.CountryId)},
+            v.code AS {nameof(VisaTypeRow.Code)},
+            v.is_active AS {nameof(VisaTypeRow.IsActive)},
+            v.required_document_kinds AS {nameof(VisaTypeRow.RequiredDocumentKinds)},
+            v.created_on_utc AS {nameof(VisaTypeRow.CreatedOnUtc)},
+            v.updated_on_utc AS {nameof(VisaTypeRow.UpdatedOnUtc)}
         FROM catalog.visa_types v
         WHERE v.id = @Id
         """;
@@ -36,7 +37,7 @@ internal sealed class GetVisaTypeQueryHandler(IDbConnectionFactory dbConnectionF
     {
         await using var connection = await dbConnectionFactory.OpenConnectionAsync(cancellationToken);
 
-        var visaType = await connection.QuerySingleOrDefaultAsync<VisaTypeDetailsResponse>(
+        var visaType = await connection.QuerySingleOrDefaultAsync<VisaTypeRow>(
             new CommandDefinition(VisaTypeSql, new { request.Id }, cancellationToken: cancellationToken));
 
         if (visaType is null)
@@ -44,6 +45,30 @@ internal sealed class GetVisaTypeQueryHandler(IDbConnectionFactory dbConnectionF
             return Result.Failure<VisaTypeDetailsResponse>(VisaTypeErrors.NotFound);
         }
 
-        return visaType with { Names = await TranslationReader.ReadAsync(connection, NamesSql, visaType.Id, cancellationToken) };
+        return ToResponse(visaType) with
+        {
+            Names = await TranslationReader.ReadAsync(connection, NamesSql, visaType.Id, cancellationToken)
+        };
+    }
+
+    private static VisaTypeDetailsResponse ToResponse(VisaTypeRow row) =>
+        new(
+            row.Id,
+            row.CountryId,
+            row.Code,
+            row.IsActive,
+            RequiredDocumentKindNames.Parse(row.RequiredDocumentKinds),
+            row.CreatedOnUtc,
+            row.UpdatedOnUtc);
+
+    private sealed class VisaTypeRow
+    {
+        public Guid Id { get; init; }
+        public Guid CountryId { get; init; }
+        public string Code { get; init; } = string.Empty;
+        public bool IsActive { get; init; }
+        public string[] RequiredDocumentKinds { get; init; } = [];
+        public DateTime CreatedOnUtc { get; init; }
+        public DateTime UpdatedOnUtc { get; init; }
     }
 }

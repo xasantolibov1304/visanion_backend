@@ -279,6 +279,11 @@ namespace Visanion.Modules.Catalog.Infrastructure.Database.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
+                    b.PrimitiveCollection<string[]>("RequiredDocumentKinds")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("required_document_kinds");
+
                     b.Property<DateTime>("UpdatedOnUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_on_utc");

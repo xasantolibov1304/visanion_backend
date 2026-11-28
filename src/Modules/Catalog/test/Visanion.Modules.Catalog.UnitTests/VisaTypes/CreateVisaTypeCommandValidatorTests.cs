@@ -22,5 +22,29 @@ public class CreateVisaTypeCommandValidatorTests
     public void Validate_RejectsAMalformedVisaCode(string code) =>
         Assert.Contains(_validator.Validate(Command(code)).Errors, failure => failure.ErrorCode == VisaTypeErrors.CodeInvalid.Code);
 
-    private static CreateVisaTypeCommand Command(string code) => new(Guid.NewGuid(), code, TestData.English("Visa"));
+    [Fact]
+    public void Validate_AcceptsEveryRequiredDocumentKind() =>
+        Assert.True(_validator.Validate(Command("F-1") with { RequiredDocumentKinds = Enum.GetValues<RequiredDocumentKind>() }).IsValid);
+
+    [Fact]
+    public void Validate_RejectsAnUnknownRequiredDocumentKind()
+    {
+        var result = _validator.Validate(Command("F-1") with { RequiredDocumentKinds = [(RequiredDocumentKind)6] });
+
+        var failure = Assert.Single(result.Errors);
+        Assert.Equal(VisaTypeErrors.RequiredDocumentKindInvalid.Code, failure.ErrorCode);
+        Assert.Equal(nameof(CreateVisaTypeCommand.RequiredDocumentKinds), failure.PropertyName);
+    }
+
+    [Fact]
+    public void Validate_RejectsADuplicateRequiredDocumentKind()
+    {
+        var result = _validator.Validate(
+            Command("F-1") with { RequiredDocumentKinds = [RequiredDocumentKind.Passport, RequiredDocumentKind.Passport] });
+
+        var failure = Assert.Single(result.Errors);
+        Assert.Equal(VisaTypeErrors.RequiredDocumentKindDuplicate.Code, failure.ErrorCode);
+    }
+
+    private static CreateVisaTypeCommand Command(string code) => new(Guid.NewGuid(), code, TestData.English("Visa"), []);
 }

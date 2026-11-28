@@ -58,7 +58,7 @@ internal sealed class FakeVisaTypeRepository : IVisaTypeRepository
 
     public VisaType Add(Guid countryId, string code)
     {
-        var visaType = VisaType.Create(countryId, code, TestData.English(code), TestData.CreatedOnUtc);
+        var visaType = VisaType.Create(countryId, code, TestData.English(code), [], TestData.CreatedOnUtc);
         _visaTypes.Add(visaType);
         return visaType;
     }

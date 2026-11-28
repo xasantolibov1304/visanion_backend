@@ -9,5 +9,6 @@ internal sealed class UpdateVisaTypeCommandValidator : AbstractValidator<UpdateV
     {
         RuleFor(x => x.Id).NotEmpty();
         RuleFor(x => x.Names).Translations(VisaTypeLimits.NameMaxLength);
+        RuleFor(x => x.RequiredDocumentKinds).RequiredDocumentKinds();
     }
 }

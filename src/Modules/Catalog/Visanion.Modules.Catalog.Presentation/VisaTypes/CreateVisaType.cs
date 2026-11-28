@@ -22,7 +22,7 @@ internal sealed class CreateVisaType : IEndpoint
             CancellationToken cancellationToken) =>
         {
             var result = await sender.Send(
-                new CreateVisaTypeCommand(request.CountryId, request.Code, request.Names),
+                new CreateVisaTypeCommand(request.CountryId, request.Code, request.Names, request.RequiredDocumentKinds ?? []),
                 cancellationToken);
 
             return result.ToResponse();

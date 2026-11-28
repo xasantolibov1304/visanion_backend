@@ -7,7 +7,11 @@ using Visanion.Common.Domain;
 using Visanion.Modules.Catalog.Application.Abstractions.Data;
 using Visanion.Modules.Catalog.Domain.VisaTypes;
 
-public sealed record UpdateVisaTypeCommand(Guid Id, IReadOnlyDictionary<string, string> Names, bool IsActive) : ICommand;
+public sealed record UpdateVisaTypeCommand(
+    Guid Id,
+    IReadOnlyDictionary<string, string> Names,
+    bool IsActive,
+    IReadOnlyCollection<RequiredDocumentKind>? RequiredDocumentKinds = null) : ICommand;
 
 internal sealed class UpdateVisaTypeCommandHandler(
     IUnitOfWork unitOfWork,
@@ -25,6 +29,11 @@ internal sealed class UpdateVisaTypeCommandHandler(
         var utcNow = dateTimeProvider.UtcNow;
 
         visaType.Rename(request.Names.Trimmed(), utcNow);
+
+        if (request.RequiredDocumentKinds is not null)
+        {
+            visaType.RequireDocuments(request.RequiredDocumentKinds, utcNow);
+        }
 
         if (request.IsActive)
         {
