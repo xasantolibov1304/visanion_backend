@@ -17,4 +17,8 @@ internal sealed class InterviewRepository(InterviewsDbContext dbContext) : IInte
             cancellationToken);
 
     public void Insert(Interview interview) => dbContext.Interviews.Add(interview);
+
+    public async Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        dbContext.Interviews.RemoveRange(
+            await dbContext.Interviews.Include(x => x.Turns).Where(x => x.UserId == userId).ToListAsync(cancellationToken));
 }

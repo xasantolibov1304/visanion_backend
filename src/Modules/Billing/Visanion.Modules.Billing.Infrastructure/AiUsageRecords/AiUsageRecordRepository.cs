@@ -10,4 +10,8 @@ internal sealed class AiUsageRecordRepository(BillingDbContext dbContext) : IAiU
         await dbContext.AiUsageRecords.AnyAsync(x => x.Id == id, cancellationToken);
 
     public void Insert(AiUsageRecord record) => dbContext.AiUsageRecords.Add(record);
+
+    public async Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        dbContext.AiUsageRecords.RemoveRange(
+            await dbContext.AiUsageRecords.Where(x => x.UserId == userId).ToListAsync(cancellationToken));
 }

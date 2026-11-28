@@ -8,6 +8,7 @@ using Visanion.Common.Infrastructure.Ai;
 using Visanion.Common.Infrastructure.EventBus;
 using Visanion.Common.Infrastructure.Outbox;
 using Visanion.Common.Presentation.Endpoints;
+using Visanion.Modules.Interviews.Application.Abstractions.Auditing;
 using Visanion.Modules.Interviews.Application.Abstractions.Authentication;
 using Visanion.Modules.Interviews.Application.Abstractions.Billing;
 using Visanion.Modules.Interviews.Application.Abstractions.Catalog;
@@ -24,6 +25,7 @@ using Visanion.Modules.Interviews.Catalog;
 using Visanion.Modules.Interviews.Documents;
 using Visanion.Modules.Interviews.Domain.FeedbackReports;
 using Visanion.Modules.Interviews.Domain.Interviews;
+using Visanion.Modules.Interviews.Infrastructure.Auditing;
 using Visanion.Modules.Interviews.Infrastructure.Authentication;
 using Visanion.Modules.Interviews.Infrastructure.Database;
 using Visanion.Modules.Interviews.Infrastructure.Events;
@@ -62,6 +64,7 @@ public static class InterviewsModule
 
         services.AddScoped<IInterviewRepository, InterviewRepository>();
         services.AddScoped<IEventOutbox, EventOutbox>();
+        services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<IFeedbackReportRepository, FeedbackReportRepository>();
         services.AddScoped<ConsulRequestBuilder>();
         services.AddScoped<FeedbackRequestBuilder>();

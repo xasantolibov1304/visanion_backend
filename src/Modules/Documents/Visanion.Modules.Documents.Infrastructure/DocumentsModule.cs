@@ -8,6 +8,7 @@ using Visanion.Common.Infrastructure.EventBus;
 using Visanion.Common.Infrastructure.Outbox;
 using Visanion.Common.Presentation.Endpoints;
 using Visanion.Modules.Documents.Application;
+using Visanion.Modules.Documents.Application.Abstractions.Auditing;
 using Visanion.Modules.Documents.Application.Abstractions.Authentication;
 using Visanion.Modules.Documents.Application.Abstractions.Billing;
 using Visanion.Modules.Documents.Application.Abstractions.Catalog;
@@ -20,6 +21,7 @@ using Visanion.Modules.Documents.Billing;
 using Visanion.Modules.Documents.Catalog;
 using Visanion.Modules.Documents.Domain.DocumentChecks;
 using Visanion.Modules.Documents.Domain.Documents;
+using Visanion.Modules.Documents.Infrastructure.Auditing;
 using Visanion.Modules.Documents.Infrastructure.Authentication;
 using Visanion.Modules.Documents.Infrastructure.Database;
 using Visanion.Modules.Documents.Infrastructure.DocumentChecks;
@@ -59,6 +61,7 @@ public static class DocumentsModule
         services.AddScoped<IDocumentRepository, DocumentRepository>();
         services.AddScoped<IDocumentCheckRepository, DocumentCheckRepository>();
         services.AddScoped<IEventOutbox, EventOutbox>();
+        services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<ExtractionRequestBuilder>();
         services.AddScoped<CheckRequestBuilder>();
 

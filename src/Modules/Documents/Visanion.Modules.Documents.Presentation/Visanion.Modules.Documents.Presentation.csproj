@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../Common/Visanion.Common.Presentation/Visanion.Common.Presentation.csproj" />
+    <ProjectReference Include="../../Users/Visanion.Modules.Users.IntegrationEvents/Visanion.Modules.Users.IntegrationEvents.csproj" />
     <ProjectReference Include="../Visanion.Modules.Documents.Application/Visanion.Modules.Documents.Application.csproj" />
   </ItemGroup>
 

@@ -1,13 +1,16 @@
 namespace Visanion.Modules.Documents.UnitTests;
 
+using System.Data.Common;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Options;
 using Visanion.Common.Application.Ai;
 using Visanion.Common.Application.Clock;
+using Visanion.Common.Application.Data;
 using Visanion.Common.Application.EventBus;
 using Visanion.Common.Application.Files;
 using Visanion.Common.Domain;
 using Visanion.Modules.Documents.Application;
+using Visanion.Modules.Documents.Application.Abstractions.Auditing;
 using Visanion.Modules.Documents.Application.Abstractions.Authentication;
 using Visanion.Modules.Documents.Application.Abstractions.Billing;
 using Visanion.Modules.Documents.Application.Abstractions.Catalog;
@@ -158,6 +161,16 @@ internal sealed class FakeDocumentRepository : IDocumentRepository
     public void Insert(Document document) => _documents.Add(document);
 
     public void Remove(Document document) => _documents.Remove(document);
+
+    public Task<IReadOnlyList<string>> GetStoredFileKeysAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<string>>(
+            [.. _documents.Where(document => document.UserId == userId && document.HasFile).Select(document => document.StorageKey)]);
+
+    public Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        _documents.RemoveAll(item => item.UserId == userId);
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakeDocumentCheckRepository : IDocumentCheckRepository
@@ -179,6 +192,12 @@ internal sealed class FakeDocumentCheckRepository : IDocumentCheckRepository
             && check.Status != DocumentCheckStatus.Failed));
 
     public void Insert(DocumentCheck check) => _checks.Add(check);
+
+    public Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        _checks.RemoveAll(item => item.UserId == userId);
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakeUsersService : IUsersService
@@ -276,5 +295,35 @@ internal sealed class FakeLanguageModel : ILanguageModel
             await Task.Yield();
             yield return chunk;
         }
+    }
+}
+
+internal sealed class FakeAuditLog(FakeUnitOfWork unitOfWork) : IAuditLog
+{
+    private readonly List<(Guid UserId, string Resource, Guid ResourceId)> _views = [];
+
+    public IReadOnlyCollection<(Guid UserId, string Resource, Guid ResourceId)> Views => _views;
+
+    public void RecordView(Guid userId, string resource, Guid resourceId)
+    {
+        if (unitOfWork.SaveCount > 0)
+        {
+            throw new InvalidOperationException("Audit records must be added before saving");
+        }
+
+        _views.Add((userId, resource, resourceId));
+    }
+}
+
+public sealed class DatabaseReachedException : Exception;
+
+internal sealed class FakeDbConnectionFactory(FakeUnitOfWork unitOfWork) : IDbConnectionFactory
+{
+    public int SaveCountWhenOpened { get; private set; } = -1;
+
+    public ValueTask<DbConnection> OpenConnectionAsync(CancellationToken cancellationToken = default)
+    {
+        SaveCountWhenOpened = unitOfWork.SaveCount;
+        throw new DatabaseReachedException();
     }
 }

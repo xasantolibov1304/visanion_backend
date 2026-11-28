@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../../../Common/Visanion.Common.Infrastructure/Visanion.Common.Infrastructure.csproj" />
+    <ProjectReference Include="../Visanion.Modules.Audit.Application/Visanion.Modules.Audit.Application.csproj" />
+    <ProjectReference Include="../Visanion.Modules.Audit.Presentation/Visanion.Modules.Audit.Presentation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Visanion.Modules.Audit.UnitTests" />
+  </ItemGroup>
+
+</Project>

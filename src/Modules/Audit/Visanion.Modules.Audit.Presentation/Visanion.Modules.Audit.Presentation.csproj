@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../../../Common/Visanion.Common.Presentation/Visanion.Common.Presentation.csproj" />
+    <ProjectReference Include="../../Documents/Visanion.Modules.Documents.IntegrationEvents/Visanion.Modules.Documents.IntegrationEvents.csproj" />
+    <ProjectReference Include="../../Interviews/Visanion.Modules.Interviews.IntegrationEvents/Visanion.Modules.Interviews.IntegrationEvents.csproj" />
+    <ProjectReference Include="../../Users/Visanion.Modules.Users.IntegrationEvents/Visanion.Modules.Users.IntegrationEvents.csproj" />
+    <ProjectReference Include="../Visanion.Modules.Audit.Application/Visanion.Modules.Audit.Application.csproj" />
+  </ItemGroup>
+
+</Project>

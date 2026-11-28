@@ -20,4 +20,8 @@ public interface IDocumentRepository
     void Insert(Document document);
 
     void Remove(Document document);
+
+    Task<IReadOnlyList<string>> GetStoredFileKeysAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default);
 }

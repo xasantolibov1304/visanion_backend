@@ -2,6 +2,7 @@ namespace Visanion.Modules.Users.Infrastructure.Database;
 
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Visanion.Common.Infrastructure.Outbox;
 using Visanion.Modules.Users.Application.Abstractions.Data;
 using Visanion.Modules.Users.Domain.Sessions;
 using Visanion.Modules.Users.Domain.UserOnboardings;
@@ -34,5 +35,6 @@ public sealed class UsersDbContext(DbContextOptions<UsersDbContext> options)
         builder.ApplyConfiguration(new UserRoleConfiguration());
         builder.ApplyConfiguration(new SessionConfiguration());
         builder.ApplyConfiguration(new UserOnboardingConfiguration());
+        builder.ApplyOutbox();
     }
 }

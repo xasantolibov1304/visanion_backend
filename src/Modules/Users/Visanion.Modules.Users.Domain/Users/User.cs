@@ -55,6 +55,18 @@ public sealed class User
         UpdatedOnUtc = utcNow;
     }
 
+    public bool HasRole(string role) => _roles.Exists(userRole => userRole.Role == role);
+
+    public void SetRoles(IReadOnlyCollection<string> roles)
+    {
+        _roles.RemoveAll(userRole => !roles.Contains(userRole.Role));
+
+        foreach (var role in roles.Where(role => !HasRole(role)))
+        {
+            _roles.Add(new UserRole { UserId = Id, Role = role });
+        }
+    }
+
     public bool HasActiveConsent(ConsentType type) => ActiveConsent(type) is not null;
 
     public void GrantConsent(ConsentType type, string version, DateTime utcNow)

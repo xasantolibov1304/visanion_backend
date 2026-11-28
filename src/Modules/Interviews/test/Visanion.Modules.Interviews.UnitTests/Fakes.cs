@@ -1,10 +1,13 @@
 namespace Visanion.Modules.Interviews.UnitTests;
 
+using System.Data.Common;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Options;
 using Visanion.Common.Application.Ai;
+using Visanion.Common.Application.Data;
 using Visanion.Common.Application.EventBus;
 using Visanion.Common.Domain;
+using Visanion.Modules.Interviews.Application.Abstractions.Auditing;
 using Visanion.Modules.Interviews.Application.Abstractions.Authentication;
 using Visanion.Modules.Interviews.Application.Abstractions.Billing;
 using Visanion.Modules.Interviews.Application.Abstractions.Catalog;
@@ -114,6 +117,12 @@ internal sealed class FakeInterviewRepository : IInterviewRepository
         Task.FromResult(_interviews.Exists(interview => interview.UserId == userId && interview.IsInProgress));
 
     public void Insert(Interview interview) => _interviews.Add(interview);
+
+    public Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        _interviews.RemoveAll(item => item.UserId == userId);
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakeUsersService : IUsersService
@@ -351,5 +360,35 @@ internal sealed class FakeTextToSpeech : ITextToSpeech
     {
         SpokenText = text;
         return Task.FromResult(Result.Success(new SynthesizedSpeech([1, 2, 3], "audio/wav", FakeLanguageModel.Usage)));
+    }
+}
+
+internal sealed class FakeAuditLog(FakeUnitOfWork unitOfWork) : IAuditLog
+{
+    private readonly List<(Guid UserId, string Resource, Guid ResourceId)> _views = [];
+
+    public IReadOnlyCollection<(Guid UserId, string Resource, Guid ResourceId)> Views => _views;
+
+    public void RecordView(Guid userId, string resource, Guid resourceId)
+    {
+        if (unitOfWork.SaveCount > 0)
+        {
+            throw new InvalidOperationException("Audit records must be added before saving");
+        }
+
+        _views.Add((userId, resource, resourceId));
+    }
+}
+
+public sealed class DatabaseReachedException : Exception;
+
+internal sealed class FakeDbConnectionFactory(FakeUnitOfWork unitOfWork) : IDbConnectionFactory
+{
+    public int SaveCountWhenOpened { get; private set; } = -1;
+
+    public ValueTask<DbConnection> OpenConnectionAsync(CancellationToken cancellationToken = default)
+    {
+        SaveCountWhenOpened = unitOfWork.SaveCount;
+        throw new DatabaseReachedException();
     }
 }

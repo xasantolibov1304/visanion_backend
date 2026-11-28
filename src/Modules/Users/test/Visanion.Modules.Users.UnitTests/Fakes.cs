@@ -1,10 +1,15 @@
 namespace Visanion.Modules.Users.UnitTests;
 
+using System.Data.Common;
 using Visanion.Common.Application.Clock;
+using Visanion.Common.Application.Data;
+using Visanion.Common.Application.EventBus;
 using Visanion.Common.Domain;
+using Visanion.Modules.Users.Application.Abstractions.Auditing;
 using Visanion.Modules.Users.Application.Abstractions.Authentication;
 using Visanion.Modules.Users.Application.Abstractions.Catalog;
 using Visanion.Modules.Users.Application.Abstractions.Data;
+using Visanion.Modules.Users.Application.Abstractions.Events;
 using Visanion.Modules.Users.Application.Abstractions.Identity;
 using Visanion.Modules.Users.Domain.Sessions;
 using Visanion.Modules.Users.Domain.UserOnboardings;
@@ -69,6 +74,14 @@ internal sealed class FakeIdentityProvider : IIdentityProvider
 
     public Task<Result<Guid>> VerifyPasswordAsync(string email, string password, CancellationToken cancellationToken = default) =>
         Task.FromResult(VerifyResult);
+
+    public HashSet<Guid> AccountIds { get; } = [];
+
+    public Task<bool> AccountExistsAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(AccountIds.Contains(userId));
+
+    public Task<bool> RemoveAccountAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(AccountIds.Remove(userId));
 }
 
 internal sealed class FakeAccessTokenIssuer : IAccessTokenIssuer
@@ -150,4 +163,51 @@ internal sealed class FakeTimeZoneContext : ITimeZoneContext
     public DateTime ToLocal(DateTime utcDateTime) => utcDateTime;
 
     public DateTime StartOfTodayUtc() => TodayDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+}
+
+internal sealed class FakeAuditLog(FakeUnitOfWork unitOfWork) : IAuditLog
+{
+    private readonly List<(Guid UserId, string Resource, Guid ResourceId)> _views = [];
+
+    public IReadOnlyCollection<(Guid UserId, string Resource, Guid ResourceId)> Views => _views;
+
+    public void RecordView(Guid userId, string resource, Guid resourceId)
+    {
+        if (unitOfWork.SaveCount > 0)
+        {
+            throw new InvalidOperationException("Audit records must be added before saving");
+        }
+
+        _views.Add((userId, resource, resourceId));
+    }
+}
+
+public sealed class DatabaseReachedException : Exception;
+
+internal sealed class FakeDbConnectionFactory(FakeUnitOfWork unitOfWork) : IDbConnectionFactory
+{
+    public int SaveCountWhenOpened { get; private set; } = -1;
+
+    public ValueTask<DbConnection> OpenConnectionAsync(CancellationToken cancellationToken = default)
+    {
+        SaveCountWhenOpened = unitOfWork.SaveCount;
+        throw new DatabaseReachedException();
+    }
+}
+
+internal sealed class FakeEventOutbox(FakeUnitOfWork unitOfWork) : IEventOutbox
+{
+    private readonly List<IIntegrationEvent> _events = [];
+
+    public IReadOnlyCollection<IIntegrationEvent> Events => _events;
+
+    public void Add(IIntegrationEvent integrationEvent)
+    {
+        if (unitOfWork.SaveCount > 0)
+        {
+            throw new InvalidOperationException("Integration events must be added before saving");
+        }
+
+        _events.Add(integrationEvent);
+    }
 }

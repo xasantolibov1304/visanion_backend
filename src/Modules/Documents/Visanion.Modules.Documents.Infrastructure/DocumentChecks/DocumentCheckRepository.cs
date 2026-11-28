@@ -22,4 +22,8 @@ internal sealed class DocumentCheckRepository(DocumentsDbContext dbContext) : ID
             cancellationToken);
 
     public void Insert(DocumentCheck check) => dbContext.DocumentChecks.Add(check);
+
+    public async Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        dbContext.DocumentChecks.RemoveRange(
+            await dbContext.DocumentChecks.Where(x => x.UserId == userId).ToListAsync(cancellationToken));
 }

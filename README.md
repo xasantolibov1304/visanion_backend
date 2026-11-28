@@ -333,8 +333,10 @@ Schema `users`. Owns accounts, sessions, profiles, consents and application role
 - A profile is created once after sign-up (`POST users/me`); its id is the account id.
 - Consents keep their history. Granting a new version withdraws the active one; withdrawing keeps the row with
   `withdrawn_on_utc`. A partial unique index allows one active consent per type and user.
-- `users.user_roles` holds roles beyond the default `user` role. There is no endpoint for role changes yet; add
-  the first admin with SQL after that user has created a profile:
+- `users.user_roles` holds roles beyond the default `user` role. Admins change a role with
+  `PUT admin/users/{id}/role` (`{ "role": "admin" | "user" }`); the user needs a profile, and an admin cannot
+  change their own role. The new role reaches the user's token at their next refresh. Add the first admin with
+  SQL after that user has created a profile:
 
   ```sql
   INSERT INTO users.user_roles (user_id, role) VALUES ('<account-id>', 'admin');
@@ -349,6 +351,30 @@ Schema `users`. Owns accounts, sessions, profiles, consents and application role
   both on the user's calendar. Passport and DS-160 numbers are never asked.
   The interview reads the onboarding as the consul's context through `GetApplicantProfileQuery`, which also says
   whether the user has an active AI-processing consent.
+- Admins list every account with `GET admin/users` (paged; `search` matches email and name, `role` filters by a
+  stored role). Accounts without a profile are listed too, with empty profile fields. `POST admin/users/{id}/view`
+  returns the account, profile, roles, consent history and onboarding; it is audited (see Audit module).
+- `DELETE admin/users/{id}` deletes an account for good (an admin cannot delete their own). Removing the account
+  row cascades to the profile, sessions, roles, consents and onboarding, and `UserDeletedIntegrationEvent` is
+  saved to the outbox in the same transaction. Interviews, Documents (including the stored files) and Billing each
+  delete that user's rows with an idempotent `Delete<Module>DataForUserCommand`. Audit entries are kept: they hold
+  only ids and record what admins opened.
+
+## Audit module
+
+Schema `audit`. Records every time an admin opens a user's private content.
+
+- Opening private content is a command, not a query: `POST admin/users/{id}/view`,
+  `POST admin/interviews/{id}/view`, `POST admin/documents/{id}/view` (extracted fields) and
+  `POST admin/document-checks/{id}/view` (summary and findings). The handler checks the record exists, adds a
+  `PrivateDataViewedIntegrationEvent` through the module's `IAuditLog` to its own outbox, saves, and only then
+  reads the response. A failed save therefore returns nothing.
+- Each producer (Users, Interviews, Documents) has its own event contract carrying only ids: the admin, the user,
+  the resource name and the resource id. Audit consumes them with `RecordAuditEntryCommand`, idempotent by event id.
+- `GET admin/audit-entries` lists entries, filtered by `adminId`, `userId` or `resourceId`.
+- Metadata stays a plain admin query and is not audited: `GET admin/users/{userId}/documents` and
+  `GET admin/users/{userId}/document-checks` return types, statuses, dates and risk levels, never field values.
+- Admins never download the original uploaded files.
 
 ## Catalog module
 

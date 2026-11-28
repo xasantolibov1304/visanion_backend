@@ -44,4 +44,14 @@ internal sealed class DocumentRepository(DocumentsDbContext dbContext) : IDocume
     public void Insert(Document document) => dbContext.Documents.Add(document);
 
     public void Remove(Document document) => dbContext.Documents.Remove(document);
+
+    public async Task<IReadOnlyList<string>> GetStoredFileKeysAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        await dbContext.Documents
+            .Where(x => x.UserId == userId && x.FileDeletedOnUtc == null)
+            .Select(x => x.StorageKey)
+            .ToListAsync(cancellationToken);
+
+    public async Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        dbContext.Documents.RemoveRange(
+            await dbContext.Documents.Where(x => x.UserId == userId).ToListAsync(cancellationToken));
 }

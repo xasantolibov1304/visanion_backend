@@ -22,6 +22,16 @@
     <Project Path="src/Common/tests/Visanion.Common.Tests/Visanion.Common.Tests.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Audit/">
+    <Project Path="src/Modules/Audit/Visanion.Modules.Audit.Application/Visanion.Modules.Audit.Application.csproj" />
+    <Project Path="src/Modules/Audit/Visanion.Modules.Audit.Domain/Visanion.Modules.Audit.Domain.csproj" />
+    <Project Path="src/Modules/Audit/Visanion.Modules.Audit.Infrastructure/Visanion.Modules.Audit.Infrastructure.csproj" />
+    <Project Path="src/Modules/Audit/Visanion.Modules.Audit.Presentation/Visanion.Modules.Audit.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Audit/test/">
+    <Project Path="src/Modules/Audit/test/Visanion.Modules.Audit.ArchitectureTests/Visanion.Modules.Audit.ArchitectureTests.csproj" />
+    <Project Path="src/Modules/Audit/test/Visanion.Modules.Audit.UnitTests/Visanion.Modules.Audit.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Billing/">
     <Project Path="src/Modules/Billing/Visanion.Modules.Billing.Application/Visanion.Modules.Billing.Application.csproj" />
     <Project Path="src/Modules/Billing/Visanion.Modules.Billing.Domain/Visanion.Modules.Billing.Domain.csproj" />
@@ -77,6 +87,7 @@
     <Project Path="src/Modules/Users/Visanion.Modules.Users.Catalog/Visanion.Modules.Users.Catalog.csproj" />
     <Project Path="src/Modules/Users/Visanion.Modules.Users.Domain/Visanion.Modules.Users.Domain.csproj" />
     <Project Path="src/Modules/Users/Visanion.Modules.Users.Infrastructure/Visanion.Modules.Users.Infrastructure.csproj" />
+    <Project Path="src/Modules/Users/Visanion.Modules.Users.IntegrationEvents/Visanion.Modules.Users.IntegrationEvents.csproj" />
     <Project Path="src/Modules/Users/Visanion.Modules.Users.Presentation/Visanion.Modules.Users.Presentation.csproj" />
   </Folder>
   <Folder Name="/src/Modules/Users/test/">

@@ -5,4 +5,6 @@ public interface IBillingAccountRepository
     Task<BillingAccount?> GetAsync(Guid userId, CancellationToken cancellationToken = default);
 
     void Insert(BillingAccount account);
+
+    Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default);
 }

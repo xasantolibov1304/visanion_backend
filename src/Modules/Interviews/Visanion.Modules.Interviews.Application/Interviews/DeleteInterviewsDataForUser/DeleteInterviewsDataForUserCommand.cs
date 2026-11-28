@@ -1,0 +1,22 @@
+namespace Visanion.Modules.Interviews.Application.Interviews.DeleteInterviewsDataForUser;
+
+using Visanion.Common.Application.Messaging;
+using Visanion.Common.Domain;
+using Visanion.Modules.Interviews.Application.Abstractions.Data;
+using Visanion.Modules.Interviews.Domain.Interviews;
+
+public sealed record DeleteInterviewsDataForUserCommand(Guid UserId) : ICommand;
+
+internal sealed class DeleteInterviewsDataForUserCommandHandler(
+    IUnitOfWork unitOfWork,
+    IInterviewRepository repository) : ICommandHandler<DeleteInterviewsDataForUserCommand>
+{
+    public async Task<Result> Handle(DeleteInterviewsDataForUserCommand request, CancellationToken cancellationToken)
+    {
+        await repository.RemoveAllForUserAsync(request.UserId, cancellationToken);
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}

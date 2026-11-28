@@ -9,4 +9,6 @@ public interface IDocumentCheckRepository
     Task<int> CountRequestedSinceAsync(Guid userId, DateTime sinceUtc, CancellationToken cancellationToken = default);
 
     void Insert(DocumentCheck check);
+
+    Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default);
 }

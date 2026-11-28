@@ -4,6 +4,18 @@ using Visanion.Common.Domain;
 
 public static class AccountErrors
 {
+    public static readonly Error CannotDeleteOwnAccount = Error.Conflict(
+        "Account.CannotDeleteOwnAccount",
+        en: "You cannot delete your own account from the admin panel.",
+        uz: "Admin panelidan o'z hisobingizni o'chira olmaysiz.",
+        ru: "Нельзя удалить собственный аккаунт из панели администратора.");
+
+    public static readonly Error NotFound = Error.NotFound(
+        "Account.NotFound",
+        en: "The user was not found.",
+        uz: "Foydalanuvchi topilmadi.",
+        ru: "Пользователь не найден.");
+
     public static readonly Error EmailTaken = Error.Conflict(
         "Account.EmailTaken",
         en: "An account with this email already exists.",

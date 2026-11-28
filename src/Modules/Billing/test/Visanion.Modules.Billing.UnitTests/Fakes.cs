@@ -89,6 +89,12 @@ internal sealed class FakeBillingAccountRepository : IBillingAccountRepository
         Task.FromResult(_accounts.SingleOrDefault(account => account.UserId == userId));
 
     public void Insert(BillingAccount account) => _accounts.Add(account);
+
+    public Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        _accounts.RemoveAll(item => item.UserId == userId);
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakeInterviewChargeRepository : IInterviewChargeRepository
@@ -101,6 +107,12 @@ internal sealed class FakeInterviewChargeRepository : IInterviewChargeRepository
         Task.FromResult(_charges.Exists(charge => charge.InterviewId == interviewId));
 
     public void Insert(InterviewCharge charge) => _charges.Add(charge);
+
+    public Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        _charges.RemoveAll(item => item.UserId == userId);
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakeAiUsageRecordRepository : IAiUsageRecordRepository
@@ -113,4 +125,10 @@ internal sealed class FakeAiUsageRecordRepository : IAiUsageRecordRepository
         Task.FromResult(_records.Exists(record => record.Id == id));
 
     public void Insert(AiUsageRecord record) => _records.Add(record);
+
+    public Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        _records.RemoveAll(item => item.UserId == userId);
+        return Task.CompletedTask;
+    }
 }

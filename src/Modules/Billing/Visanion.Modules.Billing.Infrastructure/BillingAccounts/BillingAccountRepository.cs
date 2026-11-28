@@ -12,4 +12,8 @@ internal sealed class BillingAccountRepository(BillingDbContext dbContext) : IBi
             .SingleOrDefaultAsync(x => x.UserId == userId, cancellationToken);
 
     public void Insert(BillingAccount account) => dbContext.Accounts.Add(account);
+
+    public async Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        dbContext.Accounts.RemoveRange(
+            await dbContext.Accounts.Include(x => x.Entitlements).Where(x => x.UserId == userId).ToListAsync(cancellationToken));
 }
