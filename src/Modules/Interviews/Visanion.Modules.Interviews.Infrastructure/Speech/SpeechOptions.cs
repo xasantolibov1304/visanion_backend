@@ -21,4 +21,8 @@ internal sealed class SpeechOptions
     public string LiveVoice { get; init; } = string.Empty;
 
     public int LiveSilenceMilliseconds { get; init; } = 800;
+
+    public string LiveEndOfSpeechSensitivity { get; init; } = string.Empty;
+
+    public string LiveDeliveryInstruction { get; init; } = string.Empty;
 }

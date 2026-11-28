@@ -52,7 +52,7 @@ public class GeminiLiveEventsTests
     {
         var setup = new LiveConsulSetup("You are a consul.", [new ModelMessage(ModelRole.User, "<interview_started />")], true);
 
-        var json = GeminiLiveMessages.Setup(setup, "gemini-live", "Charon", 800)["setup"]!;
+        var json = GeminiLiveMessages.Setup(setup, Speech())["setup"]!;
 
         Assert.Equal("models/gemini-live", json["model"]!.GetValue<string>());
         Assert.Equal("AUDIO", json["generationConfig"]!["responseModalities"]![0]!.GetValue<string>());
@@ -60,6 +60,30 @@ public class GeminiLiveEventsTests
         Assert.Equal("You are a consul.", json["systemInstruction"]!["parts"]![0]!["text"]!.GetValue<string>());
         Assert.NotNull(json["inputAudioTranscription"]);
         Assert.NotNull(json["outputAudioTranscription"]);
+    }
+
+    [Fact]
+    public void Setup_AddsTheDeliveryInstructionAfterThePromptAndWaitsForThinkingPauses()
+    {
+        var setup = new LiveConsulSetup("You are a consul.", [], true);
+        var speech = Speech(deliveryInstruction: "Speak naturally.", endOfSpeechSensitivity: "END_SENSITIVITY_LOW");
+
+        var json = GeminiLiveMessages.Setup(setup, speech)["setup"]!;
+
+        var parts = json["systemInstruction"]!["parts"]!.AsArray();
+        Assert.Equal(["You are a consul.", "Speak naturally."], parts.Select(part => part!["text"]!.GetValue<string>()));
+        var detection = json["realtimeInputConfig"]!["automaticActivityDetection"]!;
+        Assert.Equal("END_SENSITIVITY_LOW", detection["endOfSpeechSensitivity"]!.GetValue<string>());
+        Assert.Equal(800, detection["silenceDurationMs"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void Setup_WithoutDeliverySettings_SendsOnlyThePrompt()
+    {
+        var json = GeminiLiveMessages.Setup(new LiveConsulSetup("p", [], true), Speech())["setup"]!;
+
+        Assert.Single(json["systemInstruction"]!["parts"]!.AsArray());
+        Assert.Null(json["realtimeInputConfig"]!["automaticActivityDetection"]!["endOfSpeechSensitivity"]);
     }
 
     [Fact]
@@ -81,4 +105,14 @@ public class GeminiLiveEventsTests
         Assert.Equal("AQID", json["data"]!.GetValue<string>());
         Assert.Equal("audio/pcm;rate=16000", json["mimeType"]!.GetValue<string>());
     }
+
+    private static SpeechOptions Speech(string deliveryInstruction = "", string endOfSpeechSensitivity = "") =>
+        new()
+        {
+            LiveModel = "gemini-live",
+            LiveVoice = "Charon",
+            LiveSilenceMilliseconds = 800,
+            LiveDeliveryInstruction = deliveryInstruction,
+            LiveEndOfSpeechSensitivity = endOfSpeechSensitivity
+        };
 }

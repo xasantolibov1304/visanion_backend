@@ -39,7 +39,7 @@ internal sealed partial class GeminiLiveConsul(
             await socket.ConnectAsync(LiveUri(gemini.BaseUrl), setupTimeout.Token);
             await GeminiLiveSession.SendAsync(
                 socket,
-                GeminiLiveMessages.Setup(setup, speech.LiveModel, speech.LiveVoice, speech.LiveSilenceMilliseconds),
+                GeminiLiveMessages.Setup(setup, speech),
                 setupTimeout.Token);
 
             using var reply = await GeminiLiveSession.ReceiveAsync(socket, setupTimeout.Token);
