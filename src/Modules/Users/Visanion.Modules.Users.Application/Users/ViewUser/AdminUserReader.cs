@@ -11,15 +11,10 @@ internal static class AdminUserReader
         SELECT
             a.id AS {nameof(AccountRow.Id)},
             a.email AS {nameof(AccountRow.Email)},
-            a.email_confirmed AS {nameof(AccountRow.EmailConfirmed)},
-            a.lockout_end AS {nameof(AccountRow.LockoutEnd)},
-            a.access_failed_count AS {nameof(AccountRow.AccessFailedCount)},
+            a.email_verified AS {nameof(AccountRow.EmailConfirmed)},
             COALESCE(
                 (SELECT array_agg(r.role ORDER BY r.role) FROM users.user_roles r WHERE r.user_id = a.id),
-                ARRAY[]::text[]) AS {nameof(AccountRow.Roles)},
-            (SELECT COUNT(*)::integer FROM users.sessions s
-             WHERE s.user_id = a.id AND s.revoked_on_utc IS NULL AND s.expires_on_utc > @UtcNow) AS {nameof(AccountRow.ActiveSessionCount)},
-            (SELECT MAX(s.refreshed_on_utc) FROM users.sessions s WHERE s.user_id = a.id) AS {nameof(AccountRow.LastSignInOnUtc)}
+                ARRAY[]::text[]) AS {nameof(AccountRow.Roles)}
         FROM users.accounts a
         WHERE a.id = @UserId
         """;
@@ -53,11 +48,10 @@ internal static class AdminUserReader
     public static async Task<AdminUserDetailsResponse?> ReadAsync(
         DbConnection connection,
         Guid userId,
-        DateTime utcNow,
         CancellationToken cancellationToken)
     {
         var account = await connection.QuerySingleOrDefaultAsync<AccountRow>(
-            new CommandDefinition(AccountSql, new { UserId = userId, UtcNow = utcNow }, cancellationToken: cancellationToken));
+            new CommandDefinition(AccountSql, new { UserId = userId }, cancellationToken: cancellationToken));
 
         if (account is null)
         {
@@ -88,25 +82,8 @@ internal static class AdminUserReader
 
         public bool EmailConfirmed { get; init; }
 
-        public DateTimeOffset? LockoutEnd { get; init; }
-
-        public int AccessFailedCount { get; init; }
-
         public string[] Roles { get; init; } = [];
 
-        public int ActiveSessionCount { get; init; }
-
-        public DateTime? LastSignInOnUtc { get; init; }
-
-        public AdminUserDetailsResponse ToResponse() =>
-            new(
-                Id,
-                Email,
-                EmailConfirmed,
-                LockoutEnd?.UtcDateTime,
-                AccessFailedCount,
-                Roles,
-                ActiveSessionCount,
-                LastSignInOnUtc);
+        public AdminUserDetailsResponse ToResponse() => new(Id, Email, EmailConfirmed, Roles);
     }
 }

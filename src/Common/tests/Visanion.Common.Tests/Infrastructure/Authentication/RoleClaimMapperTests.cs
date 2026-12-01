@@ -7,7 +7,7 @@ using Visanion.Common.Infrastructure.Authentication;
 public class RoleClaimMapperTests
 {
     [Fact]
-    public void AddApplicationRoles_WhenNoRoleClaim_GrantsUser()
+    public void AddApplicationRoles_WhenNoRealmAccess_GrantsUser()
     {
         var identity = Identity();
 
@@ -17,9 +17,9 @@ public class RoleClaimMapperTests
     }
 
     [Fact]
-    public void AddApplicationRoles_WhenAdminClaim_GrantsAdminAndUser()
+    public void AddApplicationRoles_WhenAdminRealmRole_GrantsAdminAndUser()
     {
-        var identity = Identity(new Claim("app_roles", Roles.Admin));
+        var identity = Identity(RealmAccess("""{"roles":["admin","offline_access"]}"""));
 
         RoleClaimMapper.AddApplicationRoles(identity);
 
@@ -27,9 +27,22 @@ public class RoleClaimMapperTests
     }
 
     [Fact]
-    public void AddApplicationRoles_IgnoresUnknownRoles()
+    public void AddApplicationRoles_IgnoresUnknownRealmRoles()
     {
-        var identity = Identity(new Claim("app_roles", "superuser"), new Claim("app_roles", Roles.User));
+        var identity = Identity(RealmAccess("""{"roles":["superuser","default-roles-visanion"]}"""));
+
+        RoleClaimMapper.AddApplicationRoles(identity);
+
+        Assert.Equal([Roles.User], RolesOf(identity));
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("""["admin"]""")]
+    [InlineData("""{"roles":"admin"}""")]
+    public void AddApplicationRoles_WhenRealmAccessIsMalformed_GrantsUserOnly(string realmAccess)
+    {
+        var identity = Identity(RealmAccess(realmAccess));
 
         RoleClaimMapper.AddApplicationRoles(identity);
 
@@ -45,6 +58,8 @@ public class RoleClaimMapperTests
 
         Assert.DoesNotContain(Roles.Admin, RolesOf(identity));
     }
+
+    private static Claim RealmAccess(string json) => new("realm_access", json, "JSON");
 
     private static ClaimsIdentity Identity(params Claim[] claims) =>
         new([new Claim("sub", Guid.NewGuid().ToString()), .. claims], "Bearer", "sub", ClaimTypes.Role);

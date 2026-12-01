@@ -16,25 +16,29 @@ public static class AuthenticationExtensions
         var options = section.Get<AuthenticationOptions>();
 
         if (options is null
-            || string.IsNullOrWhiteSpace(options.Issuer)
-            || string.IsNullOrWhiteSpace(options.Audience)
-            || string.IsNullOrWhiteSpace(options.SigningKey))
+            || string.IsNullOrWhiteSpace(options.Authority)
+            || string.IsNullOrWhiteSpace(options.Audience))
         {
             throw new InvalidOperationException(
-                "Authentication:Issuer, Authentication:Audience and Authentication:SigningKey must be configured");
+                "Authentication:Authority and Authentication:Audience must be configured");
         }
 
-        var signingKey = JwtSigningKey.FromPem(options.SigningKey);
-
         services.Configure<AuthenticationOptions>(section);
-        services.AddSingleton(signingKey);
 
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(jwt =>
             {
+                jwt.Authority = options.Authority;
+                jwt.Audience = options.Audience;
+                jwt.RequireHttpsMetadata = options.RequireHttpsMetadata;
                 jwt.MapInboundClaims = false;
-                jwt.TokenValidationParameters = TokenValidation.CreateParameters(options, signingKey);
+                jwt.TokenValidationParameters = TokenValidation.CreateParameters(options);
+
+                if (!string.IsNullOrWhiteSpace(options.MetadataAddress))
+                {
+                    jwt.MetadataAddress = options.MetadataAddress;
+                }
                 jwt.Events = new JwtBearerEvents
                 {
                     OnMessageReceived = context =>

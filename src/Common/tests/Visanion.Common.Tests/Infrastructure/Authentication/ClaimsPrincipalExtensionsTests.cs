@@ -32,7 +32,7 @@ public class ClaimsPrincipalExtensionsTests
     [Fact]
     public void GetTimeZoneId_ReadsTheTimeZoneClaim()
     {
-        var principal = Principal(new Claim("time_zone", "Asia/Tashkent"));
+        var principal = Principal(new Claim("zoneinfo", "Asia/Tashkent"));
 
         Assert.Equal("Asia/Tashkent", principal.GetTimeZoneId());
     }

@@ -6,37 +6,36 @@ using System.Text;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Visanion.Common.Infrastructure.Authentication;
-using Visanion.Common.Tests.Fakes;
 
 public class TokenValidationTests
 {
-    private const string Issuer = "visanion";
-    private const string Audience = "visanion";
+    private const string Issuer = "http://localhost:8080/realms/visanion";
+    private const string Audience = "visanion-api";
 
-    private static readonly AuthenticationOptions Options = new() { Issuer = Issuer, Audience = Audience };
+    private static readonly AuthenticationOptions Options = new() { Authority = Issuer, Audience = Audience };
 
-    private readonly JwtSigningKey _signingKey = JwtSigningKey.FromPem(TestSigningKeys.CreatePem());
+    private readonly RsaSecurityKey _realmKey = new(RSA.Create(2048)) { KeyId = "realm" };
     private readonly JsonWebTokenHandler _handler = new() { MapInboundClaims = false };
 
     [Fact]
-    public async Task Validate_WhenSignedByTheApiKey_Succeeds()
+    public async Task Validate_WhenSignedByTheRealmKey_Succeeds()
     {
-        var result = await ValidateAsync(CreateToken(_signingKey.Credentials));
+        var result = await ValidateAsync(CreateToken(RealmCredentials()));
 
         Assert.True(result.IsValid);
     }
 
     [Fact]
     public async Task Validate_WhenAudienceIsWrong_Fails() =>
-        Assert.False((await ValidateAsync(CreateToken(_signingKey.Credentials, audience: "other"))).IsValid);
+        Assert.False((await ValidateAsync(CreateToken(RealmCredentials(), audience: "account"))).IsValid);
 
     [Fact]
     public async Task Validate_WhenIssuerIsWrong_Fails() =>
-        Assert.False((await ValidateAsync(CreateToken(_signingKey.Credentials, issuer: "other"))).IsValid);
+        Assert.False((await ValidateAsync(CreateToken(RealmCredentials(), issuer: "http://localhost:8080/realms/other"))).IsValid);
 
     [Fact]
     public async Task Validate_WhenExpired_Fails() =>
-        Assert.False((await ValidateAsync(CreateToken(_signingKey.Credentials, expiresIn: TimeSpan.FromMinutes(-5)))).IsValid);
+        Assert.False((await ValidateAsync(CreateToken(RealmCredentials(), expiresIn: TimeSpan.FromMinutes(-5)))).IsValid);
 
     [Fact]
     public async Task Validate_WhenSignedWithASharedSecret_Fails()
@@ -51,27 +50,22 @@ public class TokenValidationTests
     [Fact]
     public async Task Validate_WhenSignedByAnotherKey_Fails()
     {
-        var otherKey = JwtSigningKey.FromPem(TestSigningKeys.CreatePem());
+        var otherKey = new RsaSecurityKey(RSA.Create(2048)) { KeyId = "realm" };
 
-        var result = await ValidateAsync(CreateToken(otherKey.Credentials));
+        var result = await ValidateAsync(CreateToken(new SigningCredentials(otherKey, SecurityAlgorithms.RsaSha256)));
 
         Assert.False(result.IsValid);
     }
 
-    [Fact]
-    public void FromPem_WhenNotAKey_Throws() =>
-        Assert.Throws<InvalidOperationException>(() => JwtSigningKey.FromPem("not a key"));
+    private SigningCredentials RealmCredentials() => new(_realmKey, SecurityAlgorithms.RsaSha256);
 
-    [Fact]
-    public void FromPem_WhenNotP256_Throws()
+    private Task<TokenValidationResult> ValidateAsync(string token)
     {
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        var parameters = TokenValidation.CreateParameters(Options);
+        parameters.IssuerSigningKey = _realmKey;
 
-        Assert.Throws<InvalidOperationException>(() => JwtSigningKey.FromPem(key.ExportPkcs8PrivateKeyPem()));
+        return _handler.ValidateTokenAsync(token, parameters);
     }
-
-    private Task<TokenValidationResult> ValidateAsync(string token) =>
-        _handler.ValidateTokenAsync(token, TokenValidation.CreateParameters(Options, _signingKey));
 
     private string CreateToken(
         SigningCredentials credentials,

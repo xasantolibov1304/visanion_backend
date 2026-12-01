@@ -17,7 +17,7 @@ internal sealed class GetUsersQueryHandler(IDbConnectionFactory dbConnectionFact
         SELECT
             a.id,
             a.email,
-            a.email_confirmed,
+            a.email_verified AS email_confirmed,
             u.first_name,
             u.last_name,
             u.country_code,
@@ -25,7 +25,7 @@ internal sealed class GetUsersQueryHandler(IDbConnectionFactory dbConnectionFact
             COALESCE(
                 (SELECT array_agg(r.role ORDER BY r.role) FROM users.user_roles r WHERE r.user_id = a.id),
                 ARRAY[]::text[]) AS roles,
-            u.created_on_utc
+            a.created_on_utc
         FROM users.accounts a
         LEFT JOIN users.users u ON u.id = a.id
         """;

@@ -7,19 +7,18 @@ internal static class TokenValidation
 {
     private static readonly TimeSpan ClockSkew = TimeSpan.FromSeconds(30);
 
-    internal static TokenValidationParameters CreateParameters(AuthenticationOptions options, JwtSigningKey signingKey) =>
+    internal static TokenValidationParameters CreateParameters(AuthenticationOptions options) =>
         new()
         {
-            ValidIssuer = options.Issuer,
+            ValidIssuer = options.Authority,
             ValidAudience = options.Audience,
-            IssuerSigningKey = signingKey.Key,
             ValidateIssuer = true,
             ValidateAudience = true,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
             RequireSignedTokens = true,
             RequireExpirationTime = true,
-            ValidAlgorithms = [SecurityAlgorithms.EcdsaSha256],
+            ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
             ClockSkew = ClockSkew,
             NameClaimType = TokenClaims.Subject,
             RoleClaimType = ClaimTypes.Role

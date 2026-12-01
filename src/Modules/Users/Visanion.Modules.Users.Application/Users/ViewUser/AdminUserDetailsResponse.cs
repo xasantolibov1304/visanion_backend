@@ -6,12 +6,10 @@ public sealed record AdminUserDetailsResponse(
     Guid Id,
     string Email,
     bool EmailConfirmed,
-    DateTime? LockedOutUntilUtc,
-    int FailedSignInCount,
-    IReadOnlyList<string> Roles,
-    int ActiveSessionCount,
-    DateTime? LastSignInOnUtc)
+    IReadOnlyList<string> Roles)
 {
+    public AdminSignInResponse? SignIn { get; init; }
+
     public AdminUserProfileResponse? Profile { get; init; }
 
     public IReadOnlyList<AdminConsentResponse> Consents { get; init; } = [];

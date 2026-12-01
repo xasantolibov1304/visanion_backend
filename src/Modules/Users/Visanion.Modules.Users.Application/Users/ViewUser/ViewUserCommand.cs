@@ -1,26 +1,25 @@
 namespace Visanion.Modules.Users.Application.Users.ViewUser;
 
-using Visanion.Common.Application.Clock;
 using Visanion.Common.Application.Data;
 using Visanion.Common.Application.Messaging;
 using Visanion.Common.Domain;
 using Visanion.Modules.Users.Application.Abstractions.Auditing;
 using Visanion.Modules.Users.Application.Abstractions.Data;
 using Visanion.Modules.Users.Application.Abstractions.Identity;
-using Visanion.Modules.Users.Application.Accounts;
+using Visanion.Modules.Users.Domain.Accounts;
 
 public sealed record ViewUserCommand(Guid UserId) : ICommand<AdminUserDetailsResponse>;
 
 internal sealed class ViewUserCommandHandler(
     IUnitOfWork unitOfWork,
-    IIdentityProvider identityProvider,
+    IAccountRepository accounts,
+    IIdentityProviderClient identityProvider,
     IAuditLog auditLog,
-    IDbConnectionFactory dbConnectionFactory,
-    IDateTimeProvider dateTimeProvider) : ICommandHandler<ViewUserCommand, AdminUserDetailsResponse>
+    IDbConnectionFactory dbConnectionFactory) : ICommandHandler<ViewUserCommand, AdminUserDetailsResponse>
 {
     public async Task<Result<AdminUserDetailsResponse>> Handle(ViewUserCommand request, CancellationToken cancellationToken)
     {
-        if (!await identityProvider.AccountExistsAsync(request.UserId, cancellationToken))
+        if (await accounts.GetAsync(request.UserId, cancellationToken) is null)
         {
             return Result.Failure<AdminUserDetailsResponse>(AccountErrors.NotFound);
         }
@@ -31,10 +30,14 @@ internal sealed class ViewUserCommandHandler(
 
         await using var connection = await dbConnectionFactory.OpenConnectionAsync(cancellationToken);
 
-        var user = await AdminUserReader.ReadAsync(connection, request.UserId, dateTimeProvider.UtcNow, cancellationToken);
+        var user = await AdminUserReader.ReadAsync(connection, request.UserId, cancellationToken);
+        if (user is null)
+        {
+            return Result.Failure<AdminUserDetailsResponse>(AccountErrors.NotFound);
+        }
 
-        return user is null
-            ? Result.Failure<AdminUserDetailsResponse>(AccountErrors.NotFound)
-            : user;
+        var signIn = await identityProvider.GetSignInStatusAsync(request.UserId, cancellationToken);
+
+        return user with { SignIn = signIn.IsSuccess ? AdminSignInResponse.From(signIn.Data) : null };
     }
 }

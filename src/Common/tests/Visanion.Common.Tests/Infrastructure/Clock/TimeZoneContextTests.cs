@@ -45,7 +45,7 @@ public class TimeZoneContextTests
 
     private TimeZoneContext Context(string? timeZoneId)
     {
-        Claim[] claims = timeZoneId is null ? [] : [new Claim("time_zone", timeZoneId)];
+        Claim[] claims = timeZoneId is null ? [] : [new Claim("zoneinfo", timeZoneId)];
         var httpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer")) };
 
         return new TimeZoneContext(new HttpContextAccessor { HttpContext = httpContext }, _clock);

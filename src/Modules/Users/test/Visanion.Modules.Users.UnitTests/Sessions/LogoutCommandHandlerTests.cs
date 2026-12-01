@@ -1,37 +1,29 @@
 namespace Visanion.Modules.Users.UnitTests.Sessions;
 
-using Visanion.Common.Tests.Fakes;
+using Visanion.Common.Domain;
 using Visanion.Modules.Users.Application.Sessions.Logout;
-using Visanion.Modules.Users.Domain.Sessions;
+using Visanion.Modules.Users.Domain.Accounts;
 
 public class LogoutCommandHandlerTests
 {
-    private readonly FakeSessionRepository _sessions = new();
-    private readonly FakeUnitOfWork _unitOfWork = new();
-    private readonly FakeRefreshTokenGenerator _refreshTokens = new();
-    private readonly FakeClock _clock = new();
+    private readonly FakeIdentityProviderClient _identity = new(new FakeUnitOfWork());
 
     [Fact]
-    public async Task Handle_RevokesTheSession()
+    public async Task Handle_EndsTheKeycloakSession()
     {
-        var session = Session.Start(Guid.NewGuid(), _refreshTokens.HashOf("token"), _clock.UtcNow, _refreshTokens.Lifetime);
-        _sessions.Insert(session);
-
-        var result = await Handler().Handle(new LogoutCommand("token"), default);
+        var result = await new LogoutCommandHandler(_identity).Handle(new LogoutCommand("refresh-1"), default);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(_clock.UtcNow, session.RevokedOnUtc);
-        Assert.Equal(1, _unitOfWork.SaveCount);
+        Assert.Equal(["refresh-1"], _identity.SignedOutTokens);
     }
 
     [Fact]
-    public async Task Handle_WhenTheTokenIsUnknown_Succeeds()
+    public async Task Handle_WhenKeycloakIsUnavailable_ReportsIt()
     {
-        var result = await Handler().Handle(new LogoutCommand("unknown"), default);
+        _identity.Failure = Result.Failure(AccountErrors.IdentityUnavailable);
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(0, _unitOfWork.SaveCount);
+        var result = await new LogoutCommandHandler(_identity).Handle(new LogoutCommand("refresh-1"), default);
+
+        Assert.Equal(AccountErrors.IdentityUnavailable, result.Error);
     }
-
-    private LogoutCommandHandler Handler() => new(_unitOfWork, _sessions, _refreshTokens, _clock);
 }

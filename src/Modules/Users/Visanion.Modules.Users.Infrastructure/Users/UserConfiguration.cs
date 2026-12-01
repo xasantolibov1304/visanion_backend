@@ -3,8 +3,8 @@ namespace Visanion.Modules.Users.Infrastructure.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Visanion.Modules.Users.Application.Users;
+using Visanion.Modules.Users.Domain.Accounts;
 using Visanion.Modules.Users.Domain.Users;
-using Visanion.Modules.Users.Infrastructure.Identity;
 
 internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 {

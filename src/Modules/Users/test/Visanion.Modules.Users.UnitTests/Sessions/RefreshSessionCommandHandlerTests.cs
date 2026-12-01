@@ -1,59 +1,61 @@
 namespace Visanion.Modules.Users.UnitTests.Sessions;
 
+using Visanion.Common.Application.Authorization;
+using Visanion.Common.Domain;
 using Visanion.Common.Tests.Fakes;
+using Visanion.Modules.Users.Application.Abstractions.Identity;
+using Visanion.Modules.Users.Application.Sessions;
 using Visanion.Modules.Users.Application.Sessions.RefreshSession;
-using Visanion.Modules.Users.Domain.Sessions;
 
 public class RefreshSessionCommandHandlerTests
 {
-    private readonly FakeSessionRepository _sessions = new();
+    private readonly FakeAccountRepository _accounts = new();
     private readonly FakeUserRepository _users = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
-    private readonly FakeRefreshTokenGenerator _refreshTokens = new();
-    private readonly FakeAccessTokenIssuer _accessTokens = new();
+    private readonly FakeIdentityProviderClient _identity;
     private readonly FakeClock _clock = new();
 
-    [Fact]
-    public async Task Handle_RotatesTheRefreshToken()
+    public RefreshSessionCommandHandlerTests()
     {
-        var session = StartSession("old");
+        _identity = new FakeIdentityProviderClient(_unitOfWork);
+    }
 
-        var result = await Handler().Handle(new RefreshSessionCommand("old"), default);
+    [Fact]
+    public async Task Handle_ReturnsTheNewTokens()
+    {
+        _accounts.Add(_identity.NextAccountId);
+
+        var result = await Handler().Handle(new RefreshSessionCommand("refresh-0"), default);
 
         Assert.Equal("refresh-1", result.Data.RefreshToken);
-        Assert.Equal("hash:refresh-1", session.RefreshTokenHash);
         Assert.Equal(1, _unitOfWork.SaveCount);
     }
 
     [Fact]
-    public async Task Handle_WhenAnOldTokenIsReused_RevokesTheSessionAndSavesIt()
+    public async Task Handle_WhenAnAdminRoleWasRemoved_RemovesItFromTheProfile()
     {
-        var session = StartSession("old");
-        await Handler().Handle(new RefreshSessionCommand("old"), default);
+        var user = _users.Add(_identity.NextAccountId);
+        user.SetRoles([Roles.Admin]);
 
-        var result = await Handler().Handle(new RefreshSessionCommand("old"), default);
+        await Handler().Handle(new RefreshSessionCommand("refresh-0"), default);
 
-        Assert.Equal(SessionErrors.Invalid, result.Error);
-        Assert.NotNull(session.RevokedOnUtc);
-        Assert.Equal(2, _unitOfWork.SaveCount);
+        Assert.Empty(user.Roles);
     }
 
     [Fact]
-    public async Task Handle_WhenTheTokenIsUnknown_ReportsInvalid()
+    public async Task Handle_WhenTheSessionEnded_ReportsIt()
     {
-        var result = await Handler().Handle(new RefreshSessionCommand("unknown"), default);
+        _identity.SignInFailure = Result.Failure<IdentityTokens>(SessionErrors.Invalid);
+
+        var result = await Handler().Handle(new RefreshSessionCommand("refresh-0"), default);
 
         Assert.Equal(SessionErrors.Invalid, result.Error);
         Assert.Equal(0, _unitOfWork.SaveCount);
     }
 
-    private Session StartSession(string refreshToken)
-    {
-        var session = Session.Start(Guid.NewGuid(), _refreshTokens.HashOf(refreshToken), _clock.UtcNow.AddDays(-1), _refreshTokens.Lifetime);
-        _sessions.Insert(session);
-        return session;
-    }
+    [Fact]
+    public void Validator_RejectsAMissingToken() =>
+        Assert.False(new RefreshSessionCommandValidator().Validate(new RefreshSessionCommand("")).IsValid);
 
-    private RefreshSessionCommandHandler Handler() =>
-        new(_unitOfWork, _sessions, _users, _refreshTokens, _accessTokens, _clock);
+    private RefreshSessionCommandHandler Handler() => new(_unitOfWork, _identity, _accounts, _users, _clock);
 }

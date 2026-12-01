@@ -5,6 +5,7 @@ using Visanion.Common.Application.Messaging;
 using Visanion.Common.Domain;
 using Visanion.Modules.Users.Application.Abstractions.Authentication;
 using Visanion.Modules.Users.Application.Abstractions.Data;
+using Visanion.Modules.Users.Application.Abstractions.Identity;
 using Visanion.Modules.Users.Domain.Users;
 
 public sealed record UpdateMyProfileCommand(
@@ -17,6 +18,7 @@ public sealed record UpdateMyProfileCommand(
 internal sealed class UpdateMyProfileCommandHandler(
     IUnitOfWork unitOfWork,
     IUserRepository repository,
+    IIdentityProviderClient identityProvider,
     ICurrentUser currentUser,
     IDateTimeProvider dateTimeProvider) : ICommandHandler<UpdateMyProfileCommand>
 {
@@ -35,6 +37,12 @@ internal sealed class UpdateMyProfileCommandHandler(
             request.PreferredLocale,
             request.TimeZone,
             dateTimeProvider.UtcNow);
+
+        var synchronized = await identityProvider.UpdateProfileAsync(user.Id, IdentityProfile.Of(user), cancellationToken);
+        if (synchronized.IsFailure)
+        {
+            return synchronized;
+        }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

@@ -1,19 +1,20 @@
 namespace Visanion.Modules.Users.UnitTests.Users;
 
-using Visanion.Common.Tests.Fakes;
 using Visanion.Modules.Users.Application.Abstractions.Auditing;
-using Visanion.Modules.Users.Application.Accounts;
 using Visanion.Modules.Users.Application.Users.ViewUser;
+using Visanion.Modules.Users.Domain.Accounts;
 
 public class ViewUserCommandHandlerTests
 {
-    private readonly FakeIdentityProvider _identityProvider = new();
+    private readonly FakeAccountRepository _accounts = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeIdentityProviderClient _identity;
     private readonly FakeAuditLog _auditLog;
     private readonly FakeDbConnectionFactory _database;
 
     public ViewUserCommandHandlerTests()
     {
+        _identity = new FakeIdentityProviderClient(_unitOfWork);
         _auditLog = new FakeAuditLog(_unitOfWork);
         _database = new FakeDbConnectionFactory(_unitOfWork);
     }
@@ -21,12 +22,11 @@ public class ViewUserCommandHandlerTests
     [Fact]
     public async Task Handle_RecordsTheViewAndSavesItBeforeReadingTheUser()
     {
-        var userId = Guid.NewGuid();
-        _identityProvider.AccountIds.Add(userId);
+        var account = _accounts.Add(Guid.NewGuid());
 
-        await Assert.ThrowsAsync<DatabaseReachedException>(() => Handler().Handle(new ViewUserCommand(userId), default));
+        await Assert.ThrowsAsync<DatabaseReachedException>(() => Handler().Handle(new ViewUserCommand(account.Id), default));
 
-        Assert.Equal((userId, AuditedResources.User, userId), Assert.Single(_auditLog.Views));
+        Assert.Equal((account.Id, AuditedResources.User, account.Id), Assert.Single(_auditLog.Views));
         Assert.Equal(1, _database.SaveCountWhenOpened);
     }
 
@@ -40,6 +40,5 @@ public class ViewUserCommandHandlerTests
         Assert.Equal(0, _unitOfWork.SaveCount);
     }
 
-    private ViewUserCommandHandler Handler() =>
-        new(_unitOfWork, _identityProvider, _auditLog, _database, new FakeClock());
+    private ViewUserCommandHandler Handler() => new(_unitOfWork, _accounts, _identity, _auditLog, _database);
 }

@@ -30,8 +30,9 @@ Product boundaries that code must respect everywhere:
 - **EF Core for writes only, Dapper for reads only**
 - MediatR (CQRS), FluentValidation
 - Serilog (structured logging only)
-- accounts with **ASP.NET Core Identity** (email and password) in the Users module; this API issues and validates
-  its own JWT access tokens (ES256) and rotating refresh tokens; role-based policies
+- accounts in **Keycloak** 26 (realm `visanion`, run locally through `docker-compose.yml`); the Users module talks
+  to it over HTTP, the API validates Keycloak's JWT access tokens (RS256, OIDC discovery); role-based policies
+- Mailpit as the local SMTP server for Keycloak's emails
 - Hangfire for background and recurring jobs (PostgreSQL storage, `hangfire` schema)
 - Claude (Anthropic API) or Gemini behind `ILanguageModel`, chosen by which key is configured (section 10)
 - S3-compatible object storage (RustFS locally; MinIO no longer publishes free images) behind `IFileStorage`
@@ -72,7 +73,9 @@ src/
 test/
   Visanion.ArchitectureTests/     solution-wide rules (module isolation, folder rules)
   Visanion.Evals/                 AI quality checks against the real model (section 10.7), not part of CI
-docker-compose.yml                local infrastructure: PostgreSQL, RustFS (S3-compatible storage)
+keycloak/
+  realms/visanion-realm.json      imported on Keycloak's first start: clients, roles, User Profile, local admin
+docker-compose.yml                local infrastructure: PostgreSQL, Keycloak, Mailpit, RustFS (S3-compatible storage)
 global.json
 Directory.Build.props
 .editorconfig
@@ -124,7 +127,7 @@ Application and Infrastructure expose internals to the unit tests:
 
 | Module | Schema | Owns | Reference for |
 |---|---|---|---|
-| Users | `users` | accounts, sessions and tokens, profiles, onboarding answers, roles, consents, account deletion | consent and identity rules |
+| Users | `users` | Keycloak accounts (the only module that calls Keycloak), sign-in, profiles, onboarding answers, roles, consents, account deletion | consent and identity rules |
 | Catalog | `catalog` | countries, visa types, question bank and its translations, library articles, versioned prompts | admin-edited content |
 | Interviews | `interviews` | interviews, messages, feedback reports | **reference module**: copy its shape |
 | Documents | `documents` | uploaded documents, extracted fields, document checks, automatic deletion | file and AI-extraction work |
@@ -152,7 +155,7 @@ bring in their own infrastructure patterns. **Check Common before writing someth
 | Data | `IDbConnectionFactory` (Dapper), `LikePatterns` (escaped `ILIKE` search), Dapper type handlers |
 | Time | `IDateTimeProvider`, `ITimeZoneContext` |
 | Validation | `RuleBuilderExtensions` (`WithError`, `CountryCode`, `PhoneNumber`, `LanguageCode`, `CurrencyCode`, ...) |
-| Authorization | `Roles`, `Policies`, `ClaimsPrincipal` helpers, `TokenClaims`, `JwtSigningKey` |
+| Authorization | `Roles`, `Policies`, `ClaimsPrincipal` helpers, `TokenClaims`, Keycloak token validation and realm role mapping |
 | AI | `ILanguageModel`, `ModelRequest`, `ModelReply`, `ModelChunk`, `ModelUsage`, `ModelTier`; Infrastructure `AnthropicLanguageModel` |
 | Files | `IFileStorage`, `StoredFile`; Infrastructure `S3FileStorage` |
 | Presentation | `IEndpoint`, `AddEndpoints` / `MapEndpoints`, `ApiResults.ToResponse`, `RateLimitPolicies` |
@@ -872,8 +875,9 @@ A new module must be present in:
 **Never put a paid or rate-limited outside call behind a public endpoint**: every endpoint that reaches Claude,
 speech services or storage requires a signed-in user, including the free trial interview.
 
-Secrets (`Ai:Anthropic:ApiKey`, `Ai:Gemini:ApiKey`, `Authentication:SigningKey`, the S3 keys, payment provider keys, the database password) come from environment
-variables or user secrets, never from a committed `appsettings*.json`.
+Secrets (`Ai:Anthropic:ApiKey`, `Ai:Gemini:ApiKey`, `Identity:Keycloak:ClientSecret`, the S3 keys, payment provider keys, the database password) come from environment
+variables or user secrets, never from a committed `appsettings*.json`. The realm file holds only local development
+defaults behind `${ENV:default}` placeholders.
 
 No business logic in the host.
 
@@ -1127,25 +1131,28 @@ internal sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : IC
 }
 ```
 
-- The Users module owns accounts: ASP.NET Core Identity stores them in the `users` schema (`accounts`, `account_*`
-  tables) and handles password hashing and lockout. Sign-in is email and password; other methods are added there.
-- `POST auth/login` issues a short-lived JWT access token signed with `Authentication:SigningKey` (ES256, P-256) and a
-  refresh token. Only the refresh token's SHA-256 hash is stored, on a `Session`. Each refresh rotates it; presenting
-  the previous token again revokes the whole session.
-- Common validates the access token (signature, issuer, audience, lifetime; ES256 only). `GetUserId()` reads the
-  `sub` claim.
-- Application roles (`User`, `Admin`) come from `users.user_roles` and travel in the `app_roles` claim; the time zone
-  travels in `time_zone`. Common maps `app_roles` to `ClaimTypes.Role` and gives every signed-in user `User`; modules
-  never parse token claims. A role or time zone change reaches the token at the next login or refresh.
+- Keycloak owns accounts, passwords, sessions, lockout and the verification and password reset emails. This API
+  never stores a password or issues a token. The `auth/*` endpoints stay in the Users module: they call Keycloak's
+  token endpoint (password grant, confidential client `visanion-api`) and return Keycloak's tokens, so the browser
+  never talks to Keycloak.
+- Only the Users module calls Keycloak, through `Abstractions/Identity/IIdentityProviderClient`, implemented in
+  `Infrastructure/Identity` over plain HTTP with System.Text.Json (no Keycloak SDK). Admin calls use the client's
+  service account. A Keycloak error or timeout becomes `Account.IdentityUnavailable`, never an exception.
+- `users.accounts` is a local copy of each Keycloak account for the admin screens, refreshed at every sign-in;
+  Keycloak stays the authority for emails, so never treat a local email as unique or look a user up by it.
+- A handler that changes Keycloak does it before its own `SaveChangesAsync` and saves once afterwards; a Keycloak
+  failure returns before anything is saved. Keycloak calls are idempotent (deleting a user that is gone succeeds).
+- Common validates the access token (realm signing keys, issuer, audience `visanion-api`, lifetime; RS256 only).
+  `GetUserId()` reads the `sub` claim, the Keycloak user id.
+- Application roles (`admin`) are Keycloak realm roles and travel in `realm_access.roles`; Common maps them to
+  `ClaimTypes.Role` and gives every signed-in user `User`. The time zone is the `zoneinfo` user attribute and claim.
+  Modules never parse token claims. A new user attribute must be declared in the realm's User Profile
+  (`keycloak/realms/visanion-realm.json`), otherwise Keycloak drops it silently.
 - Authorization is role based: `.RequireAuthorization(Policies.X)` on the endpoint. Policies are defined in
   Common's `AuthenticationExtensions`; `Admin` also passes `User`. Add a new policy there rather than checking
   roles in a handler.
 - **Ownership is checked in the handler.** A user's interviews, documents, reports and payments are visible only
   to that user; another user's id returns `NotFound`, so ids cannot be probed.
-- Only the Users module touches accounts, through `Abstractions/Identity/IIdentityProvider` (implemented with
-  Identity's `UserManager`). Application code never references Identity types.
-- Identity's `UserManager` saves on its own (account creation, failed-attempt counts). A handler that calls
-  `IIdentityProvider` makes its own changes after that call and saves them once.
 
 ---
 
@@ -1478,7 +1485,7 @@ A "quick fix" still goes in the right module, layer and abstraction.
 - a module duplicating something Common already has; adding to Common "just in case"
 - exceptions for expected business outcomes, ad hoc errors, an error without every language
 - `DateTime.UtcNow` and friends in application code; entities reading a clock
-- reading claims in handlers; touching accounts or Identity types outside the Users module's Infrastructure
+- reading claims in handlers; calling Keycloak outside the Users module's Infrastructure
 - saving more than once per handler; adding outbox events, notifications or audit after `SaveChangesAsync`
 - string-concatenated SQL values
 - a mocking library in tests; unit tests that call a real model or service

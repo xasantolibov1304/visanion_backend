@@ -1,27 +1,46 @@
 namespace Visanion.Modules.Users.UnitTests.Users;
 
 using Visanion.Common.Application.Authorization;
-using Visanion.Modules.Users.Application.Accounts;
+using Visanion.Common.Domain;
 using Visanion.Modules.Users.Application.Users.SetUserRole;
+using Visanion.Modules.Users.Domain.Accounts;
 using Visanion.Modules.Users.Domain.Users;
 
 public class SetUserRoleCommandHandlerTests
 {
     private readonly FakeUserRepository _users = new();
-    private readonly FakeIdentityProvider _identityProvider = new();
+    private readonly FakeAccountRepository _accounts = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeCurrentUser _currentUser = new();
+    private readonly FakeIdentityProviderClient _identity;
+
+    public SetUserRoleCommandHandlerTests()
+    {
+        _identity = new FakeIdentityProviderClient(_unitOfWork);
+    }
 
     [Fact]
-    public async Task Handle_MakesTheUserAnAdmin()
+    public async Task Handle_MakesTheUserAnAdminInKeycloakAndLocally()
     {
         var user = _users.Add(Guid.NewGuid());
 
         var result = await Handler().Handle(new SetUserRoleCommand(user.Id, Roles.Admin), default);
 
         Assert.True(result.IsSuccess);
+        Assert.Equal([Roles.Admin], _identity.AssignedRoles[user.Id]);
         Assert.True(user.HasRole(Roles.Admin));
+        Assert.Equal(0, _identity.SaveCountAtFirstChange);
         Assert.Equal(1, _unitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public async Task Handle_EndsTheUsersSessionsSoTheNewRoleApplies()
+    {
+        var user = _users.Add(Guid.NewGuid());
+
+        await Handler().Handle(new SetUserRoleCommand(user.Id, Roles.Admin), default);
+
+        Assert.Contains(user.Id, _identity.SignedOutEverywhere);
     }
 
     [Fact]
@@ -33,18 +52,21 @@ public class SetUserRoleCommandHandlerTests
         var result = await Handler().Handle(new SetUserRoleCommand(user.Id, Roles.User), default);
 
         Assert.True(result.IsSuccess);
+        Assert.Empty(_identity.AssignedRoles[user.Id]);
         Assert.Empty(user.Roles);
     }
 
     [Fact]
-    public async Task Handle_WhenTheRoleIsAlreadySet_KeepsASingleRole()
+    public async Task Handle_WhenKeycloakFails_KeepsTheLocalRole()
     {
         var user = _users.Add(Guid.NewGuid());
-        user.SetRoles([Roles.Admin]);
+        _identity.Failure = Result.Failure(AccountErrors.IdentityUnavailable);
 
-        await Handler().Handle(new SetUserRoleCommand(user.Id, Roles.Admin), default);
+        var result = await Handler().Handle(new SetUserRoleCommand(user.Id, Roles.Admin), default);
 
-        Assert.Single(user.Roles);
+        Assert.Equal(AccountErrors.IdentityUnavailable, result.Error);
+        Assert.Empty(user.Roles);
+        Assert.Equal(0, _unitOfWork.SaveCount);
     }
 
     [Fact]
@@ -57,16 +79,16 @@ public class SetUserRoleCommandHandlerTests
 
         Assert.Equal(UserErrors.CannotChangeOwnRole, result.Error);
         Assert.True(self.HasRole(Roles.Admin));
+        Assert.Empty(_identity.AssignedRoles);
         Assert.Equal(0, _unitOfWork.SaveCount);
     }
 
     [Fact]
     public async Task Handle_WhenTheAccountHasNoProfile_AsksForAProfile()
     {
-        var accountId = Guid.NewGuid();
-        _identityProvider.AccountIds.Add(accountId);
+        var account = _accounts.Add(Guid.NewGuid());
 
-        var result = await Handler().Handle(new SetUserRoleCommand(accountId, Roles.Admin), default);
+        var result = await Handler().Handle(new SetUserRoleCommand(account.Id, Roles.Admin), default);
 
         Assert.Equal(UserErrors.ProfileRequired, result.Error);
     }
@@ -79,5 +101,5 @@ public class SetUserRoleCommandHandlerTests
         Assert.Equal(AccountErrors.NotFound, result.Error);
     }
 
-    private SetUserRoleCommandHandler Handler() => new(_unitOfWork, _users, _identityProvider, _currentUser);
+    private SetUserRoleCommandHandler Handler() => new(_unitOfWork, _users, _accounts, _identity, _currentUser);
 }

@@ -6,7 +6,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Visanion.Common.Application.Authorization;
 using Visanion.Common.Infrastructure.Authentication;
-using Visanion.Common.Tests.Fakes;
 
 public class AuthorizationPolicyTests
 {
@@ -35,13 +34,12 @@ public class AuthorizationPolicyTests
     }
 
     [Fact]
-    public void AddAuthenticationAndAuthorization_WhenSigningKeyIsMissing_Throws()
+    public void AddAuthenticationAndAuthorization_WhenAuthorityIsMissing_Throws()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Authentication:Issuer"] = "visanion",
-                ["Authentication:Audience"] = "visanion"
+                ["Authentication:Audience"] = "visanion-api"
             })
             .Build();
 
@@ -54,9 +52,8 @@ public class AuthorizationPolicyTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Authentication:Issuer"] = "visanion",
-                ["Authentication:Audience"] = "visanion",
-                ["Authentication:SigningKey"] = TestSigningKeys.CreatePem()
+                ["Authentication:Authority"] = "http://localhost:8080/realms/visanion",
+                ["Authentication:Audience"] = "visanion-api"
             })
             .Build();
 

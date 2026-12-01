@@ -5,7 +5,7 @@ rules are in [`CLAUDE.md`](CLAUDE.md).
 
 ## Local development
 
-Requirements: .NET SDK 10.0.404 (pinned in `global.json`), Docker and OpenSSL.
+Requirements: .NET SDK 10.0.404 (pinned in `global.json`) and Docker.
 
 ```bash
 docker compose up -d
@@ -15,9 +15,7 @@ dotnet user-secrets set "ConnectionStrings:Database" \
   "Host=localhost;Port=5432;Database=visanion;Username=postgres;Password=postgres" \
   --project src/API/Visanion.Api
 
-dotnet user-secrets set "Authentication:SigningKey" \
-  "$(openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt)" \
-  --project src/API/Visanion.Api
+dotnet user-secrets set "Identity:Keycloak:ClientSecret" "visanion-dev-secret" --project src/API/Visanion.Api
 
 dotnet user-secrets set "Ai:Gemini:ApiKey" "<gemini-key>" --project src/API/Visanion.Api
 
@@ -29,6 +27,13 @@ dotnet run --project src/API/Visanion.Api
 
 In Development the API applies migrations on startup (`Database:ApplyMigrationsOnStartup`) and serves Swagger UI
 at `/swagger` (OpenAPI document at `/openapi/v1.json`). Neither is available in other environments.
+
+`docker compose up -d` starts PostgreSQL, Keycloak (`http://localhost:8080`, console login `admin` / `admin`),
+Mailpit (`http://localhost:8025`, every email Keycloak sends) and RustFS. Keycloak keeps its data in its own
+`visanion_keycloak` database on the same PostgreSQL server; a one-shot container creates it. On its first start
+Keycloak imports `keycloak/realms/visanion-realm.json`, which also creates a local admin,
+`admin@visanion.local` / `visanion-admin`. The import runs only while the realm does not exist; to apply a
+changed realm file locally, drop and recreate the `visanion_keycloak` database and restart Keycloak.
 
 To try the API in Swagger: `POST auth/register`, then `POST auth/login`, copy `data.accessToken` into
 **Authorize**, then `POST users/me` to create the profile.
@@ -44,36 +49,52 @@ ASPNETCORE_ENVIRONMENT=Development dotnet tool run dotnet-ef migrations add <Nam
 ```
 
 Production configuration comes from environment variables: `ConnectionStrings__Database`,
-`Authentication__SigningKey` (a PEM encoded P-256 private key), `Ai__Anthropic__ApiKey` or `Ai__Gemini__ApiKey`, and
+`Authentication__Authority` (the realm URL, also the token issuer), `Identity__Keycloak__BaseUrl`,
+`Identity__Keycloak__ClientSecret`, `Identity__Keycloak__EmailRedirectUrl`, `Ai__Anthropic__ApiKey` or `Ai__Gemini__ApiKey`, and
 `Storage__AccessKey`, `Storage__SecretKey`, `Storage__Bucket` (plus `Storage__ServiceUrl` for an S3-compatible
 service other than AWS). In Development the files go to the RustFS container (S3-compatible, `http://localhost:9000`, bucket
-`visanion-documents`, created on the first upload). Without storage keys, uploads fail with a 500. `Authentication:Issuer`, `Authentication:Audience`
-and the token lifetimes have defaults in `appsettings.json`.
+`visanion-documents`, created on the first upload). Without storage keys, uploads fail with a 500.
+`Authentication__MetadataAddress` is only needed when the API reaches Keycloak at another address than the public
+issuer (inside a private network). The realm file reads `KEYCLOAK_API_CLIENT_SECRET`, `FRONTEND_PUBLIC_URL`,
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` and `VISANION_ADMIN_PASSWORD` from Keycloak's environment; in production set
+all of them, and change or remove the imported admin after the first sign-in.
 
 ## Authentication
 
-The API runs its own accounts; there is no external identity provider.
+Accounts live in Keycloak (realm `visanion`); this API never stores a password. The browser still talks only to
+this API: the `auth/*` endpoints call Keycloak's token endpoint with the confidential client `visanion-api`
+(password grant), and the Users module manages accounts through Keycloak's admin API with the same client's
+service account (`manage-users`, `view-users`, `query-users`, `view-realm`). Only
+`Visanion.Modules.Users.Infrastructure/Identity` knows Keycloak's HTTP API.
 
-- Accounts live in the Users module (ASP.NET Core Identity, `users.accounts`). Passwords are hashed by Identity;
-  five wrong passwords lock the account for fifteen minutes.
-- `POST auth/login` returns an access token (JWT, ES256, `Authentication:AccessTokenMinutes`, 15 by default) and a
-  refresh token (`Authentication:RefreshTokenDays`, 30 by default).
-- `POST auth/refresh` rotates the refresh token. Only its SHA-256 hash is stored, on a session; presenting the
-  previous token again revokes the session, because it means the token was copied.
-- `POST auth/logout` revokes the session. An access token stays valid until it expires.
-- The `auth/*` endpoints are public and rate limited per IP (`RateLimiting:authentication`).
+- `POST auth/register` creates the Keycloak user (the email is the username) and sends Keycloak's verification
+  email. `POST auth/login` returns Keycloak's access token (RS256, 15 minutes) and refresh token (30 days idle,
+  90 days at most).
+- `POST auth/refresh` rotates the refresh token. Keycloak revokes the refresh token on use; presenting an old one
+  again ends the whole session.
+- `POST auth/logout` ends the Keycloak session. An access token stays valid until it expires.
+- `POST auth/forgot-password` asks Keycloak to email a reset link (`Identity:Keycloak:PasswordResetLinkMinutes`)
+  and always answers 200, so an email cannot be probed. `POST auth/verification-email` sends the signed-in user a
+  new verification link. Both links return to `Identity:Keycloak:EmailRedirectUrl`.
+- Five wrong passwords lock the account for fifteen minutes (Keycloak brute force detection). While locked, Keycloak
+  answers like a wrong password, so the client sees `Account.InvalidCredentials`.
+- The `auth/*` endpoints are rate limited per IP (`RateLimiting:authentication`).
+- When Keycloak cannot be reached, the call fails with `Account.IdentityUnavailable`; `/health/details` checks the
+  realm's discovery document.
 
-Access token claims:
+The API validates the token against the realm's signing keys (OIDC discovery), the issuer and the audience
+`visanion-api` (added by the client's audience mapper). Claims the API reads:
 
 | Claim | Example | Used for |
 |---|---|---|
-| `sub` | `"0c9d…"` | the account id, also the profile id |
-| `app_roles` | `"admin"` | roles beyond `user`; every signed-in user is a `user` |
-| `time_zone` | `"Asia/Tashkent"` | the user's calendar date (`ITimeZoneContext`), UTC when missing |
+| `sub` | `"0c9d…"` | the Keycloak user id, also the profile id |
+| `realm_access.roles` | `["admin"]` | roles beyond `user`; every signed-in user is a `user` |
+| `zoneinfo` | `"Asia/Tashkent"` | the user's calendar date (`ITimeZoneContext`), UTC when missing |
+| `email`, `email_verified` | | copied to `users.accounts` at sign-in |
 
-Roles and the time zone are read at login and refresh, so a change reaches the token at the next refresh.
-
-Not built yet: email confirmation and password reset (they need email delivery), and account deletion.
+The time zone, locale, country and name are Keycloak user attributes written when the profile is created or
+updated; a new attribute must also be declared in the realm's User Profile, otherwise Keycloak drops it. They
+reach the token at the next refresh. A role change ends the user's sessions, so it applies at the next sign-in.
 
 ## Outbox and background jobs
 
@@ -367,20 +388,21 @@ Not built yet: admin access through an audited command, and deleting a user's do
 
 ## Users module
 
-Schema `users`. Owns accounts, sessions, profiles, consents and application roles.
+Schema `users`. Owns the local record of each Keycloak account, profiles, consents and application roles.
 
-- `accounts` and `account_*` are Identity's tables. `sessions` holds one row per signed-in device.
+- `accounts` is a copy of what the admin screens need from Keycloak (id, email, verified flag, creation time). It
+  is written at registration and refreshed at every sign-in and refresh, which also creates it for an account made
+  in the Keycloak console. Keycloak stays the authority for emails, so the email index is not unique: a stale row
+  left by deleting a user in the Keycloak console never blocks sign-in. Delete users through
+  `DELETE admin/users/{id}`, not in the console, so their data goes too.
 - A profile is created once after sign-up (`POST users/me`); its id is the account id.
 - Consents keep their history. Granting a new version withdraws the active one; withdrawing keeps the row with
   `withdrawn_on_utc`. A partial unique index allows one active consent per type and user.
-- `users.user_roles` holds roles beyond the default `user` role. Admins change a role with
-  `PUT admin/users/{id}/role` (`{ "role": "admin" | "user" }`); the user needs a profile, and an admin cannot
-  change their own role. The new role reaches the user's token at their next refresh. Add the first admin with
-  SQL after that user has created a profile:
-
-  ```sql
-  INSERT INTO users.user_roles (user_id, role) VALUES ('<account-id>', 'admin');
-  ```
+- Roles are Keycloak realm roles; `users.user_roles` is the local copy used by the admin list, updated at every
+  sign-in. Admins change a role with `PUT admin/users/{id}/role` (`{ "role": "admin" | "user" }`): the realm
+  role is set in Keycloak, the user's sessions are ended and the local copy is saved. The user needs a profile,
+  and an admin cannot change their own role. The first admin gets the `admin` realm role in the Keycloak console
+  (locally the realm file already has one).
 - Each user has one onboarding (`users.user_onboardings`, keyed by the profile id), saved with
   `PUT users/me/onboarding` and returned in `GET users/me` as `onboarding`. The questions are fixed in code:
   the visa type (an active Catalog visa type, checked through the `ICatalogService` adapter in
@@ -393,9 +415,12 @@ Schema `users`. Owns accounts, sessions, profiles, consents and application role
   whether the user has an active AI-processing consent.
 - Admins list every account with `GET admin/users` (paged; `search` matches email and name, `role` filters by a
   stored role). Accounts without a profile are listed too, with empty profile fields. `POST admin/users/{id}/view`
-  returns the account, profile, roles, consent history and onboarding; it is audited (see Audit module).
-- `DELETE admin/users/{id}` deletes an account for good (an admin cannot delete their own). Removing the account
-  row cascades to the profile, sessions, roles, consents and onboarding, and `UserDeletedIntegrationEvent` is
+  returns the account, profile, roles, consent history, onboarding and Keycloak's sign-in status (locked out,
+  failed attempts, active sessions, last sign-in; `null` when Keycloak cannot be reached); it is audited (see
+  Audit module).
+- `DELETE admin/users/{id}` deletes an account for good (an admin cannot delete their own). The Keycloak user is
+  deleted first (already gone counts as done); removing the account row then cascades to the profile, roles,
+  consents and onboarding, and `UserDeletedIntegrationEvent` is
   saved to the outbox in the same transaction. Interviews, Documents (including the stored files) and Billing each
   delete that user's rows with an idempotent `Delete<Module>DataForUserCommand`. Audit entries are kept: they hold
   only ids and record what admins opened.

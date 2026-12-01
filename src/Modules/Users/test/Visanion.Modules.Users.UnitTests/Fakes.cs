@@ -11,7 +11,7 @@ using Visanion.Modules.Users.Application.Abstractions.Catalog;
 using Visanion.Modules.Users.Application.Abstractions.Data;
 using Visanion.Modules.Users.Application.Abstractions.Events;
 using Visanion.Modules.Users.Application.Abstractions.Identity;
-using Visanion.Modules.Users.Domain.Sessions;
+using Visanion.Modules.Users.Domain.Accounts;
 using Visanion.Modules.Users.Domain.UserOnboardings;
 using Visanion.Modules.Users.Domain.Users;
 
@@ -58,72 +58,134 @@ internal sealed class FakeUserRepository : IUserRepository
     }
 }
 
-internal sealed class FakeIdentityProvider : IIdentityProvider
+internal sealed class FakeAccountRepository : IAccountRepository
 {
-    public Result<Guid> RegisterResult { get; set; } = Guid.NewGuid();
+    private readonly Dictionary<Guid, Account> _accounts = [];
 
-    public Result<Guid> VerifyResult { get; set; } = Guid.NewGuid();
+    public IReadOnlyCollection<Account> Accounts => _accounts.Values;
 
-    public string? RegisteredEmail { get; private set; }
-
-    public Task<Result<Guid>> RegisterAsync(string email, string password, CancellationToken cancellationToken = default)
+    public Account Add(Guid id, string email = "aziz@example.com", bool emailVerified = false)
     {
-        RegisteredEmail = email;
-        return Task.FromResult(RegisterResult);
+        var account = Account.Create(id, email, emailVerified, new DateTime(2025, 12, 1, 0, 0, 0, DateTimeKind.Utc));
+        _accounts[id] = account;
+        return account;
     }
 
-    public Task<Result<Guid>> VerifyPasswordAsync(string email, string password, CancellationToken cancellationToken = default) =>
-        Task.FromResult(VerifyResult);
+    public Task<Account?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_accounts.GetValueOrDefault(id));
 
-    public HashSet<Guid> AccountIds { get; } = [];
+    public void Insert(Account account) => _accounts[account.Id] = account;
 
-    public Task<bool> AccountExistsAsync(Guid userId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(AccountIds.Contains(userId));
-
-    public Task<bool> RemoveAccountAsync(Guid userId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(AccountIds.Remove(userId));
+    public void Remove(Account account) => _accounts.Remove(account.Id);
 }
 
-internal sealed class FakeAccessTokenIssuer : IAccessTokenIssuer
+internal sealed class FakeIdentityProviderClient(FakeUnitOfWork unitOfWork) : IIdentityProviderClient
 {
-    public IReadOnlyCollection<string>? IssuedRoles { get; private set; }
+    private static readonly DateTime IssuedOnUtc = new(2026, 1, 1, 9, 0, 0, DateTimeKind.Utc);
 
-    public string? IssuedTimeZone { get; private set; }
+    public Guid NextAccountId { get; } = Guid.NewGuid();
 
-    public AccessToken Issue(Guid userId, IReadOnlyCollection<string> roles, string? timeZone, DateTime utcNow)
+    public Result<Guid>? CreateFailure { get; set; }
+
+    public Result<IdentityTokens>? SignInFailure { get; set; }
+
+    public Result? Failure { get; set; }
+
+    public string[] TokenRoles { get; set; } = [];
+
+    public bool TokenEmailVerified { get; set; }
+
+    public string? CreatedEmail { get; private set; }
+
+    public HashSet<Guid> DeletedAccounts { get; } = [];
+
+    public HashSet<Guid> SignedOutEverywhere { get; } = [];
+
+    public Dictionary<Guid, IReadOnlyCollection<string>> AssignedRoles { get; } = [];
+
+    public Dictionary<Guid, IdentityProfile> Profiles { get; } = [];
+
+    public List<Guid> VerificationEmails { get; } = [];
+
+    public List<string> PasswordResetEmails { get; } = [];
+
+    public List<string> SignedOutTokens { get; } = [];
+
+    public int SaveCountAtFirstChange { get; private set; } = -1;
+
+    public Task<Result<Guid>> CreateAccountAsync(string email, string password, CancellationToken cancellationToken = default)
     {
-        IssuedRoles = roles;
-        IssuedTimeZone = timeZone;
-        return new AccessToken($"access-{userId}", utcNow.AddMinutes(15));
+        CreatedEmail = email;
+        return Task.FromResult(CreateFailure ?? NextAccountId);
     }
-}
 
-internal sealed class FakeRefreshTokenGenerator : IRefreshTokenGenerator
-{
-    private int _next;
+    public Task<Result<IdentityTokens>> SignInAsync(string email, string password, CancellationToken cancellationToken = default) =>
+        Task.FromResult(SignInFailure ?? Tokens(email));
 
-    public TimeSpan Lifetime => TimeSpan.FromDays(30);
+    public Task<Result<IdentityTokens>> RefreshAsync(string refreshToken, CancellationToken cancellationToken = default) =>
+        Task.FromResult(SignInFailure ?? Tokens("aziz@example.com"));
 
-    public RefreshToken Generate()
+    public Task<Result> SignOutAsync(string refreshToken, CancellationToken cancellationToken = default)
     {
-        var value = $"refresh-{++_next}";
-        return new RefreshToken(value, HashOf(value));
+        SignedOutTokens.Add(refreshToken);
+        return Task.FromResult(Failure ?? Result.Success());
     }
 
-    public string HashOf(string token) => $"hash:{token}";
-}
+    public Task<Result> SignOutEverywhereAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Change(() => SignedOutEverywhere.Add(userId));
 
-internal sealed class FakeSessionRepository : ISessionRepository
-{
-    private readonly List<Session> _sessions = [];
+    public Task<Result> DeleteAccountAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Change(() => DeletedAccounts.Add(userId));
 
-    public IReadOnlyCollection<Session> Sessions => _sessions;
+    public Task<Result> SetRolesAsync(Guid userId, IReadOnlyCollection<string> roles, CancellationToken cancellationToken = default) =>
+        Change(() => AssignedRoles[userId] = roles);
 
-    public Task<Session?> GetByRefreshTokenHashAsync(string refreshTokenHash, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_sessions.SingleOrDefault(session =>
-            session.RefreshTokenHash == refreshTokenHash || session.PreviousRefreshTokenHash == refreshTokenHash));
+    public Task<Result> UpdateProfileAsync(Guid userId, IdentityProfile profile, CancellationToken cancellationToken = default) =>
+        Change(() => Profiles[userId] = profile);
 
-    public void Insert(Session session) => _sessions.Add(session);
+    public Task<Result> SendVerificationEmailAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        VerificationEmails.Add(userId);
+        return Task.FromResult(Failure ?? Result.Success());
+    }
+
+    public Task<Result> SendPasswordResetEmailAsync(string email, CancellationToken cancellationToken = default)
+    {
+        PasswordResetEmails.Add(email);
+        return Task.FromResult(Failure ?? Result.Success());
+    }
+
+    public Task<Result<IdentitySignInStatus>> GetSignInStatusAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Failure is { } failure
+            ? Result.Failure<IdentitySignInStatus>(failure.Error)
+            : Result.Success(new IdentitySignInStatus(false, 1, 2, IssuedOnUtc)));
+
+    private Task<Result> Change(Action apply)
+    {
+        if (Failure is { } failure)
+        {
+            return Task.FromResult(failure);
+        }
+
+        if (SaveCountAtFirstChange < 0)
+        {
+            SaveCountAtFirstChange = unitOfWork.SaveCount;
+        }
+
+        apply();
+        return Task.FromResult(Result.Success());
+    }
+
+    private IdentityTokens Tokens(string email) =>
+        new(
+            NextAccountId,
+            email,
+            TokenEmailVerified,
+            TokenRoles,
+            $"access-{NextAccountId}",
+            IssuedOnUtc.AddMinutes(15),
+            "refresh-1",
+            IssuedOnUtc.AddDays(30));
 }
 
 internal sealed class FakeCatalogService : ICatalogService

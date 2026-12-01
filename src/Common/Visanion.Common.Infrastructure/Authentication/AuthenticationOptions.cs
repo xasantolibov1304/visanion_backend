@@ -4,9 +4,11 @@ public sealed class AuthenticationOptions
 {
     public const string SectionName = "Authentication";
 
-    public string Issuer { get; init; } = string.Empty;
+    public string Authority { get; init; } = string.Empty;
+
+    public string? MetadataAddress { get; init; }
 
     public string Audience { get; init; } = string.Empty;
 
-    public string SigningKey { get; init; } = string.Empty;
+    public bool RequireHttpsMetadata { get; init; } = true;
 }
