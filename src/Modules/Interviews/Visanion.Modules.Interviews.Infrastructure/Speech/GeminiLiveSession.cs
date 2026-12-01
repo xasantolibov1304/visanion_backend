@@ -37,6 +37,20 @@ internal sealed class GeminiLiveSession(ClientWebSocket socket, string model) : 
         }
     }
 
+    public Task DeclineConclusionAsync(string callId, CancellationToken cancellationToken = default) =>
+        socket.State == WebSocketState.Open
+            ? SendAsync(socket, GeminiLiveMessages.ConclusionDeclined(callId), cancellationToken)
+            : Task.CompletedTask;
+
+    public Task AcknowledgeWarningAsync(
+        string callId,
+        int warningsLeft,
+        bool replyAlreadySpoken,
+        CancellationToken cancellationToken = default) =>
+        socket.State == WebSocketState.Open
+            ? SendAsync(socket, GeminiLiveMessages.WarningAcknowledged(callId, warningsLeft, replyAlreadySpoken), cancellationToken)
+            : Task.CompletedTask;
+
     public async ValueTask DisposeAsync()
     {
         if (socket.State == WebSocketState.Open)

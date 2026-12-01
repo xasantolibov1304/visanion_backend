@@ -17,8 +17,10 @@ public sealed class Interview
     public InterviewDifficulty Difficulty { get; set; }
     public InterviewerKind Interviewer { get; set; }
     public Guid? PromptVersionId { get; set; }
+    public int MinTurns { get; set; }
     public int MaxTurns { get; set; }
     public InterviewStatus Status { get; set; }
+    public ConductViolation? TerminatedFor { get; set; }
     public IReadOnlyCollection<InterviewTurn> Turns => _turns;
     public DateTime StartedOnUtc { get; set; }
     public DateTime? FinishedOnUtc { get; set; }
@@ -37,6 +39,7 @@ public sealed class Interview
         InterviewDifficulty difficulty,
         InterviewMode mode,
         Guid promptVersionId,
+        int minTurns,
         int maxTurns,
         DateTime utcNow)
     {
@@ -52,6 +55,7 @@ public sealed class Interview
             Mode = mode,
             Interviewer = InterviewerKind.Ai,
             PromptVersionId = promptVersionId,
+            MinTurns = Math.Clamp(minTurns, 1, maxTurns),
             MaxTurns = maxTurns,
             Status = InterviewStatus.InProgress,
             StartedOnUtc = utcNow
@@ -67,30 +71,73 @@ public sealed class Interview
     public IReadOnlyList<InterviewTurn> AnsweredTurns =>
         [.. _turns.Where(turn => turn is { IsAsked: true, IsAnswered: true }).OrderBy(turn => turn.Number)];
 
+    public bool CanConclude => IsInProgress && AnsweredTurns.Count >= MinTurns;
+
     public InterviewTurn? FindTurn(Guid turnId) => _turns.Find(turn => turn.Id == turnId);
 
     public IReadOnlyList<InterviewTurn> TurnsBefore(InterviewTurn turn) =>
         [.. _turns.Where(other => other.Number < turn.Number).OrderBy(other => other.Number)];
 
+    public int WarningsFor(ConductViolation violation) => _turns.Count(turn => turn.Warning == violation);
+
+    public bool HasUsedUpWarnings(ConductViolation violation, int warningLimit) =>
+        WarningsFor(violation) >= warningLimit;
+
     public Result AskQuestion(Guid turnId, string question, DateTime utcNow)
     {
-        var turn = FindTurn(turnId);
-        if (turn is null)
+        var turn = OpenTurn(turnId);
+        if (turn.IsFailure)
         {
-            return Result.Failure(InterviewErrors.TurnNotFound);
+            return turn;
         }
 
-        if (!IsInProgress)
+        turn.Data.RecordQuestion(question, utcNow);
+
+        return Result.Success();
+    }
+
+    public Result Conclude(Guid turnId, string closingRemark, DateTime utcNow)
+    {
+        var turn = OpenTurn(turnId);
+        if (turn.IsFailure)
         {
-            return Result.Failure(InterviewErrors.AlreadyFinished);
+            return turn;
         }
 
-        if (turn.IsAsked)
+        if (!CanConclude)
         {
-            return Result.Failure(InterviewErrors.TurnAlreadyAsked);
+            return Result.Failure(InterviewErrors.TooEarlyToConclude);
         }
 
-        turn.RecordQuestion(question, utcNow);
+        return Close(turn.Data, closingRemark, utcNow);
+    }
+
+    public Result AddressViolation(
+        Guid turnId,
+        ConductViolation violation,
+        string reply,
+        int warningLimit,
+        DateTime utcNow)
+    {
+        var turn = OpenTurn(turnId);
+        if (turn.IsFailure)
+        {
+            return turn;
+        }
+
+        if (HasUsedUpWarnings(violation, warningLimit))
+        {
+            TerminatedFor = violation;
+
+            return Close(turn.Data, reply, utcNow);
+        }
+
+        if (reply.Length == 0)
+        {
+            return Result.Failure(InterviewErrors.WarningMissing);
+        }
+
+        turn.Data.RecordQuestion(reply, utcNow, violation);
 
         return Result.Success();
     }
@@ -131,5 +178,36 @@ public sealed class Interview
         FinishedOnUtc = utcNow;
 
         return Result.Success();
+    }
+
+    private Result<InterviewTurn> OpenTurn(Guid turnId)
+    {
+        var turn = FindTurn(turnId);
+        if (turn is null)
+        {
+            return Result.Failure<InterviewTurn>(InterviewErrors.TurnNotFound);
+        }
+
+        if (!IsInProgress)
+        {
+            return Result.Failure<InterviewTurn>(InterviewErrors.AlreadyFinished);
+        }
+
+        if (turn.IsAsked)
+        {
+            return Result.Failure<InterviewTurn>(InterviewErrors.TurnAlreadyAsked);
+        }
+
+        return turn;
+    }
+
+    private Result Close(InterviewTurn turn, string closingRemark, DateTime utcNow)
+    {
+        if (closingRemark.Length > 0)
+        {
+            turn.RecordQuestion(closingRemark, utcNow);
+        }
+
+        return Finish(utcNow);
     }
 }

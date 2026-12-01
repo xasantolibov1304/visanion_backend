@@ -16,6 +16,8 @@ internal static class InterviewReader
             i.difficulty AS {nameof(InterviewResponse.Difficulty)},
             i.interviewer AS {nameof(InterviewResponse.Interviewer)},
             i.status AS {nameof(InterviewResponse.Status)},
+            i.terminated_for AS {nameof(InterviewResponse.TerminatedFor)},
+            i.min_turns AS {nameof(InterviewResponse.MinTurns)},
             i.max_turns AS {nameof(InterviewResponse.MaxTurns)},
             i.started_on_utc AS {nameof(InterviewResponse.StartedOnUtc)},
             i.finished_on_utc AS {nameof(InterviewResponse.FinishedOnUtc)}
@@ -31,6 +33,7 @@ internal static class InterviewReader
             t.number AS {nameof(InterviewTurnResponse.Number)},
             t.question AS {nameof(InterviewTurnResponse.Question)},
             t.answer AS {nameof(InterviewTurnResponse.Answer)},
+            t.warning AS {nameof(InterviewTurnResponse.Warning)},
             t.asked_on_utc AS {nameof(InterviewTurnResponse.AskedOnUtc)},
             t.answered_on_utc AS {nameof(InterviewTurnResponse.AnsweredOnUtc)}
         FROM interviews.interview_turns t

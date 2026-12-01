@@ -10,6 +10,8 @@ public sealed record InterviewSummaryResponse(
     InterviewDifficulty Difficulty,
     InterviewerKind Interviewer,
     InterviewStatus Status,
+    ConductViolation? TerminatedFor,
+    int MinTurns,
     int MaxTurns,
     DateTime StartedOnUtc,
     DateTime? FinishedOnUtc);

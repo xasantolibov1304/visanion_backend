@@ -1,5 +1,7 @@
 namespace Visanion.Modules.Interviews.Domain.InterviewTurns;
 
+using Visanion.Modules.Interviews.Domain.Interviews;
+
 public sealed class InterviewTurn
 {
     public Guid Id { get; set; }
@@ -7,6 +9,7 @@ public sealed class InterviewTurn
     public int Number { get; set; }
     public string? Question { get; set; }
     public string? Answer { get; set; }
+    public ConductViolation? Warning { get; set; }
     public DateTime OpenedOnUtc { get; set; }
     public DateTime? AskedOnUtc { get; set; }
     public DateTime? AnsweredOnUtc { get; set; }
@@ -24,9 +27,10 @@ public sealed class InterviewTurn
             OpenedOnUtc = utcNow
         };
 
-    internal void RecordQuestion(string question, DateTime utcNow)
+    internal void RecordQuestion(string question, DateTime utcNow, ConductViolation? warning = null)
     {
         Question = question;
+        Warning = warning;
         AskedOnUtc = utcNow;
     }
 

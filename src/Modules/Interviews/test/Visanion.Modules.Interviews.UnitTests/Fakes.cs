@@ -27,9 +27,10 @@ internal static class TestData
     public static readonly Guid PromptVersionId = Guid.NewGuid();
     public static readonly Guid FeedbackPromptVersionId = Guid.NewGuid();
 
-    public static IOptions<InterviewOptions> Options(int maxTurns = 3) =>
+    public static IOptions<InterviewOptions> Options(int maxTurns = 3, int minTurns = 1) =>
         Microsoft.Extensions.Options.Options.Create(new InterviewOptions
         {
+            MinTurns = minTurns,
             MaxTurns = maxTurns,
             ReplyMaxOutputTokens = 300,
             FeedbackMaxOutputTokens = 3000,
@@ -87,7 +88,7 @@ internal sealed class FakeInterviewRepository : IInterviewRepository
 
     public IReadOnlyCollection<Interview> Interviews => _interviews;
 
-    public Interview AddInProgress(Guid userId, int maxTurns = 3, bool firstQuestionAsked = true)
+    public Interview AddInProgress(Guid userId, int maxTurns = 3, bool firstQuestionAsked = true, int minTurns = 1)
     {
         var interview = Interview.StartWithAi(
             userId,
@@ -98,6 +99,7 @@ internal sealed class FakeInterviewRepository : IInterviewRepository
             InterviewDifficulty.Normal,
             InterviewMode.Text,
             TestData.PromptVersionId,
+            minTurns,
             maxTurns,
             TestData.StartedOnUtc);
 
@@ -265,6 +267,10 @@ internal sealed class FakeLiveConsul : ILiveConsul
 
     public List<byte[]> ReceivedAudio { get; } = [];
 
+    public List<string> DeclinedConclusions { get; } = [];
+
+    public List<(string CallId, int WarningsLeft, bool ReplyAlreadySpoken)> AcknowledgedWarnings { get; } = [];
+
     public Task<Result<ILiveConsulSession>> ConnectAsync(LiveConsulSetup setup, CancellationToken cancellationToken = default)
     {
         Setup = setup;
@@ -290,6 +296,22 @@ internal sealed class FakeLiveConsul : ILiveConsul
                 await Task.Yield();
                 yield return liveEvent;
             }
+        }
+
+        public Task DeclineConclusionAsync(string callId, CancellationToken cancellationToken = default)
+        {
+            consul.DeclinedConclusions.Add(callId);
+            return Task.CompletedTask;
+        }
+
+        public Task AcknowledgeWarningAsync(
+            string callId,
+            int warningsLeft,
+            bool replyAlreadySpoken,
+            CancellationToken cancellationToken = default)
+        {
+            consul.AcknowledgedWarnings.Add((callId, warningsLeft, replyAlreadySpoken));
+            return Task.CompletedTask;
         }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;

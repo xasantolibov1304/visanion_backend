@@ -3,10 +3,18 @@ namespace Visanion.Modules.Interviews.Infrastructure.Speech;
 using System.Text.Json.Nodes;
 using Visanion.Common.Application.Ai;
 using Visanion.Modules.Interviews.Application.Abstractions.Speech;
+using Visanion.Modules.Interviews.Application.Interviews.Prompts;
+using Visanion.Modules.Interviews.Domain.Interviews;
 
 internal static class GeminiLiveMessages
 {
     internal const string InputAudioMimeType = "audio/pcm;rate=16000";
+    internal const string ConclusionTool = "end_interview";
+    internal const string ConclusionDeclinedReason = "minimum_questions_not_reached";
+    internal const string ConductTool = "flag_conduct";
+    internal const string ViolationArgument = "violation";
+    internal const string WaitForApplicantStep = "stay_silent_and_wait_for_the_applicant";
+    internal const string SpeakWarningStep = "say_the_warning_and_repeat_the_question";
 
     internal static JsonObject Setup(LiveConsulSetup setup, SpeechOptions speech)
     {
@@ -32,16 +40,89 @@ internal static class GeminiLiveMessages
             {
                 ["model"] = $"models/{speech.LiveModel}",
                 ["generationConfig"] = generationConfig,
-                ["systemInstruction"] = new JsonObject { ["parts"] = SystemParts(setup.SystemPrompt, speech.LiveDeliveryInstruction) },
+                ["systemInstruction"] = new JsonObject
+                {
+                    ["parts"] = SystemParts(setup.SystemPrompt, speech.LiveSessionInstruction, speech.LiveDeliveryInstruction)
+                },
                 ["inputAudioTranscription"] = new JsonObject(),
                 ["outputAudioTranscription"] = new JsonObject(),
                 ["realtimeInputConfig"] = new JsonObject
                 {
                     ["automaticActivityDetection"] = ActivityDetection(speech)
                 },
-                ["contextWindowCompression"] = new JsonObject { ["slidingWindow"] = new JsonObject() }
+                ["contextWindowCompression"] = new JsonObject { ["slidingWindow"] = new JsonObject() },
+                ["tools"] = new JsonArray(new JsonObject
+                {
+                    ["functionDeclarations"] = new JsonArray(
+                        ConclusionToolDeclaration(speech.LiveConclusionToolDescription),
+                        ConductToolDeclaration(speech.LiveConductToolDescription))
+                })
             }
         };
+    }
+
+    internal static JsonObject ConclusionDeclined(string callId) =>
+        FunctionResponse(callId, ConclusionTool, new JsonObject
+        {
+            ["accepted"] = false,
+            ["reason"] = ConclusionDeclinedReason
+        });
+
+    internal static JsonObject WarningAcknowledged(string callId, int warningsLeft, bool replyAlreadySpoken) =>
+        FunctionResponse(callId, ConductTool, new JsonObject
+        {
+            ["interview_continues"] = true,
+            ["warnings_left"] = Math.Max(warningsLeft, 0),
+            ["reply_already_spoken"] = replyAlreadySpoken,
+            ["next_step"] = replyAlreadySpoken ? WaitForApplicantStep : SpeakWarningStep
+        });
+
+    private static JsonObject FunctionResponse(string callId, string name, JsonObject response) =>
+        new()
+        {
+            ["toolResponse"] = new JsonObject
+            {
+                ["functionResponses"] = new JsonArray(new JsonObject
+                {
+                    ["id"] = callId,
+                    ["name"] = name,
+                    ["response"] = response
+                })
+            }
+        };
+
+    private static JsonObject ConclusionToolDeclaration(string description) =>
+        Described(new JsonObject { ["name"] = ConclusionTool }, description);
+
+    private static JsonObject ConductToolDeclaration(string description) =>
+        Described(
+            new JsonObject
+            {
+                ["name"] = ConductTool,
+                ["parameters"] = new JsonObject
+                {
+                    ["type"] = "OBJECT",
+                    ["properties"] = new JsonObject
+                    {
+                        [ViolationArgument] = new JsonObject
+                        {
+                            ["type"] = "STRING",
+                            ["enum"] = new JsonArray([.. Enum.GetValues<ConductViolation>().Select(violation => (JsonNode)ConsulMarkers.Name(violation))])
+                        }
+                    },
+                    ["required"] = new JsonArray(ViolationArgument)
+                }
+            },
+            description);
+
+    private static JsonObject Described(JsonObject declaration, string description)
+    {
+        if (!string.IsNullOrWhiteSpace(description))
+        {
+            declaration["description"] = description;
+        }
+
+        return declaration;
     }
 
     internal static JsonObject History(LiveConsulSetup setup) =>
@@ -71,13 +152,13 @@ internal static class GeminiLiveMessages
             }
         };
 
-    private static JsonArray SystemParts(string systemPrompt, string deliveryInstruction)
+    private static JsonArray SystemParts(string systemPrompt, params string[] instructions)
     {
         var parts = Text(systemPrompt);
 
-        if (!string.IsNullOrWhiteSpace(deliveryInstruction))
+        foreach (var instruction in instructions.Where(instruction => !string.IsNullOrWhiteSpace(instruction)))
         {
-            parts.Add(new JsonObject { ["text"] = deliveryInstruction });
+            parts.Add(new JsonObject { ["text"] = instruction });
         }
 
         return parts;

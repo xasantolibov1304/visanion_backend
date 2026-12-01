@@ -118,6 +118,174 @@ public class RunLiveInterviewCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WhenTheConsulEndsAfterEnoughAnswers_SavesItsClosingWordsAndFinishes()
+    {
+        var interview = VoiceInterview(maxTurns: 5, minTurns: 1);
+        var firstTurn = interview.CurrentTurn;
+        _consul.Script.AddRange(
+        [
+            LiveConsulEvent.ApplicantText("My father pays."),
+            LiveConsulEvent.ConsulAudio([4]),
+            LiveConsulEvent.ConsulText("Thank you, that is all."),
+            LiveConsulEvent.ConclusionRequested("call-1"),
+            LiveConsulEvent.ConsulText("never reached")
+        ]);
+
+        var result = await Handle(interview);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(InterviewStatus.Finished, interview.Status);
+        Assert.Equal("My father pays.", firstTurn.Answer);
+        Assert.Equal("Thank you, that is all.", interview.CurrentTurn.Question);
+        Assert.False(interview.CurrentTurn.IsAnswered);
+        Assert.Equal([4], Assert.Single(_channel.ConsulAudio));
+        var answer = Assert.Single(_channel.Events, liveEvent => liveEvent.Kind == LiveInterviewEventKind.AnswerSaved);
+        Assert.Null(answer.NextTurnId);
+        Assert.Equal(LiveInterviewEventKind.Finished, _channel.Events[^1].Kind);
+        Assert.Empty(_consul.DeclinedConclusions);
+        Assert.Single(_feedbackReports.Reports);
+        Assert.Single(_outbox.Events.OfType<InterviewFinishedIntegrationEvent>());
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheConsulEndsTooEarly_DeclinesAndKeepsTheNextTurnForItsQuestion()
+    {
+        var interview = VoiceInterview(maxTurns: 5, minTurns: 3);
+        var firstTurn = interview.CurrentTurn;
+        _consul.Script.AddRange(
+        [
+            LiveConsulEvent.ApplicantText("To study."),
+            LiveConsulEvent.ConsulText("Thank you, that is all."),
+            LiveConsulEvent.ConclusionRequested("call-1"),
+            LiveConsulEvent.ConsulText("Who pays for it?"),
+            LiveConsulEvent.ConsulTurnEnded()
+        ]);
+
+        await Handle(interview);
+
+        Assert.Equal(["call-1"], _consul.DeclinedConclusions);
+        Assert.True(interview.IsInProgress);
+        Assert.Equal("To study.", firstTurn.Answer);
+        Assert.Equal(2, interview.CurrentTurn.Number);
+        Assert.Equal("Who pays for it?", interview.CurrentTurn.Question);
+        Assert.Empty(_feedbackReports.Reports);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheConsulWarnsAnOffTopicAnswer_SavesTheWarningAsTheNextQuestion()
+    {
+        var interview = VoiceInterview(maxTurns: 5);
+        var firstTurn = interview.CurrentTurn;
+        _consul.Script.AddRange(
+        [
+            LiveConsulEvent.ApplicantText("What is the weather like in New York?"),
+            LiveConsulEvent.ConsulText("Please keep to the interview. Why this university?"),
+            LiveConsulEvent.ConductFlagged("call-1", ConductViolation.OffTopic),
+            LiveConsulEvent.ConsulTurnEnded()
+        ]);
+
+        await Handle(interview);
+
+        Assert.Equal([("call-1", 1, true)], _consul.AcknowledgedWarnings);
+        Assert.True(interview.IsInProgress);
+        Assert.Equal("What is the weather like in New York?", firstTurn.Answer);
+        Assert.Equal(ConductViolation.OffTopic, interview.CurrentTurn.Warning);
+        var question = Assert.Single(_channel.Events, liveEvent => liveEvent.Kind == LiveInterviewEventKind.QuestionSaved);
+        Assert.Equal(ConductViolation.OffTopic, question.Warning);
+    }
+
+    [Fact]
+    public async Task Handle_StripsAWarningMarkerSplitAcrossChunksFromTheTranscriptAndTheSavedQuestion()
+    {
+        var interview = VoiceInterview(maxTurns: 5);
+        _consul.Script.AddRange(
+        [
+            LiveConsulEvent.ApplicantText("Men talabaman."),
+            LiveConsulEvent.ConsulText("<warning reason=\"wrong_"),
+            LiveConsulEvent.ConsulText("language\" />Please continue in English. "),
+            LiveConsulEvent.ConsulText("Why this university?"),
+            LiveConsulEvent.ConductFlagged("call-1", ConductViolation.WrongLanguage),
+            LiveConsulEvent.ConsulTurnEnded()
+        ]);
+
+        await Handle(interview);
+
+        Assert.Equal("Please continue in English. Why this university?", interview.CurrentTurn.Question);
+        Assert.Equal(ConductViolation.WrongLanguage, interview.CurrentTurn.Warning);
+        var spoken = string.Concat(_channel.Events.Where(e => e.Kind == LiveInterviewEventKind.ConsulText).Select(e => e.Text));
+        Assert.Equal("Please continue in English. Why this university?", spoken);
+        var question = Assert.Single(_channel.Events, liveEvent => liveEvent.Kind == LiveInterviewEventKind.QuestionSaved);
+        Assert.Equal("Please continue in English. Why this university?", question.Question);
+        Assert.Equal(ConductViolation.WrongLanguage, question.Warning);
+    }
+
+    [Fact]
+    public async Task Handle_AfterAWarningThatWasAlreadySpoken_DropsTheRepeatedQuestion()
+    {
+        var interview = VoiceInterview(maxTurns: 5);
+        _consul.Script.AddRange(
+        [
+            LiveConsulEvent.ApplicantText("Do you like football?"),
+            LiveConsulEvent.ConsulText("Please keep to the interview. Who pays?"),
+            LiveConsulEvent.ConductFlagged("call-1", ConductViolation.OffTopic),
+            LiveConsulEvent.ConsulAudio([5]),
+            LiveConsulEvent.ConsulText("Who pays?"),
+            LiveConsulEvent.ConsulTurnEnded(),
+            LiveConsulEvent.ConsulAudio([6]),
+            LiveConsulEvent.ConsulText("Who pays for your studies?"),
+            LiveConsulEvent.ConsulTurnEnded()
+        ]);
+
+        await Handle(interview);
+
+        Assert.Equal("Please keep to the interview. Who pays?", interview.CurrentTurn.Question);
+        Assert.Empty(_channel.ConsulAudio);
+        Assert.DoesNotContain(_channel.Events, e => e.Kind == LiveInterviewEventKind.ConsulText && e.Text!.Contains("studies"));
+        Assert.Single(_channel.Events, liveEvent => liveEvent.Kind == LiveInterviewEventKind.QuestionSaved);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheApplicantIsAbusive_EndsTheInterviewAtOnce()
+    {
+        var interview = VoiceInterview(maxTurns: 5, minTurns: 3);
+        _consul.Script.AddRange(
+        [
+            LiveConsulEvent.ApplicantText("abusive words"),
+            LiveConsulEvent.ConsulText("This interview is over."),
+            LiveConsulEvent.ConductFlagged("call-1", ConductViolation.Misconduct),
+            LiveConsulEvent.ConsulText("never reached")
+        ]);
+
+        var result = await Handle(interview);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(InterviewStatus.Finished, interview.Status);
+        Assert.Equal(ConductViolation.Misconduct, interview.TerminatedFor);
+        Assert.Equal("This interview is over.", interview.CurrentTurn.Question);
+        Assert.Empty(_consul.AcknowledgedWarnings);
+        Assert.Equal(ConductViolation.Misconduct, _channel.Events[^1].TerminatedFor);
+        Assert.Single(_outbox.Events.OfType<InterviewFinishedIntegrationEvent>());
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheLanguageWarningIsUsedUp_EndsTheInterview()
+    {
+        var interview = VoiceInterview(maxTurns: 5);
+        interview.SubmitAnswer("Men o'qishga ketyapman.", _clock.UtcNow);
+        interview.AddressViolation(interview.CurrentTurn.Id, ConductViolation.WrongLanguage, "Please answer in English.", 1, _clock.UtcNow);
+        _consul.Script.AddRange(
+        [
+            LiveConsulEvent.ApplicantText("Yana o'zbekcha javob."),
+            LiveConsulEvent.ConductFlagged("call-1", ConductViolation.WrongLanguage)
+        ]);
+
+        await Handle(interview);
+
+        Assert.Equal(ConductViolation.WrongLanguage, interview.TerminatedFor);
+        Assert.False(interview.IsInProgress);
+    }
+
+    [Fact]
     public async Task Handle_RecordsTheReportedUsage()
     {
         var interview = VoiceInterview(maxTurns: 3);
@@ -189,9 +357,9 @@ public class RunLiveInterviewCommandHandlerTests
         Assert.Equal(InterviewErrors.SpeechUnavailable, result.Error);
     }
 
-    private Interview VoiceInterview(int maxTurns, bool firstQuestionAsked = true)
+    private Interview VoiceInterview(int maxTurns, bool firstQuestionAsked = true, int minTurns = 1)
     {
-        var interview = _interviews.AddInProgress(_currentUser.UserId, maxTurns, firstQuestionAsked);
+        var interview = _interviews.AddInProgress(_currentUser.UserId, maxTurns, firstQuestionAsked, minTurns);
         interview.Mode = InterviewMode.Voice;
         return interview;
     }
@@ -231,6 +399,22 @@ public class RunLiveInterviewCommandHandlerTests
         {
             await Task.Delay(Timeout.Infinite, cancellationToken);
             yield break;
+        }
+
+        public Task DeclineConclusionAsync(string callId, CancellationToken cancellationToken = default)
+        {
+            inner.DeclinedConclusions.Add(callId);
+            return Task.CompletedTask;
+        }
+
+        public Task AcknowledgeWarningAsync(
+            string callId,
+            int warningsLeft,
+            bool replyAlreadySpoken,
+            CancellationToken cancellationToken = default)
+        {
+            inner.AcknowledgedWarnings.Add((callId, warningsLeft, replyAlreadySpoken));
+            return Task.CompletedTask;
         }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;

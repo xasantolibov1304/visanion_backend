@@ -117,4 +117,16 @@ public static class InterviewErrors
         en: "The consul has not asked this question yet.",
         uz: "Konsul bu savolni hali bermagan.",
         ru: "Консул ещё не задал этот вопрос.");
+
+    public static readonly Error TooEarlyToConclude = Error.Conflict(
+        "Interview.TooEarlyToConclude",
+        en: "The consul has not asked enough questions to end the interview yet.",
+        uz: "Konsul intervyuni yakunlash uchun hali yetarlicha savol bermadi.",
+        ru: "Консул ещё не задал достаточно вопросов, чтобы завершить интервью.");
+
+    public static readonly Error WarningMissing = Error.Problem(
+        "Interview.WarningMissing",
+        en: "The consul gave a warning without saying anything.",
+        uz: "Konsul hech narsa demasdan ogohlantirish berdi.",
+        ru: "Консул вынес предупреждение, ничего не сказав.");
 }

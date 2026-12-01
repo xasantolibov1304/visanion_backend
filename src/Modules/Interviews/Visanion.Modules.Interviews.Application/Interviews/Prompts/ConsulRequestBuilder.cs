@@ -56,7 +56,7 @@ public sealed class ConsulRequestBuilder(
 
         return new ModelRequest(
             ModelTier.Fast,
-            InterviewPromptRenderer.RenderSystemPrompt(prompt.Data.Text, interview, profile.Data, questions.Data),
+            InterviewPromptRenderer.RenderSystemPrompt(prompt.Data.Text, interview, profile.Data, questions.Data, options.Value),
             InterviewPromptRenderer.RenderMessages(interview.TurnsBefore(turn), documents),
             options.Value.ReplyMaxOutputTokens);
     }

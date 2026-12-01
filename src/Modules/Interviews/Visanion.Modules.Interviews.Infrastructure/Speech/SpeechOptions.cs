@@ -25,4 +25,10 @@ internal sealed class SpeechOptions
     public string LiveEndOfSpeechSensitivity { get; init; } = string.Empty;
 
     public string LiveDeliveryInstruction { get; init; } = string.Empty;
+
+    public string LiveSessionInstruction { get; init; } = string.Empty;
+
+    public string LiveConclusionToolDescription { get; init; } = string.Empty;
+
+    public string LiveConductToolDescription { get; init; } = string.Empty;
 }

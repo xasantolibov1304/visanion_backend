@@ -123,7 +123,8 @@ A turn is one consul question and the applicant's answer. The flow for the clien
    `InterviewConsul` prompt for the visa type. The prompt version is stored on the interview, so later edits in
    Catalog do not change a running interview.
 3. `GET interviews/{id}/turns/{turnId}/reply` streams the consul's question as server-sent events. Each event is a
-   `ConsulReplyEvent` with `kind`: `Delta` (append `text`), `Completed` (`text` is the whole question) or `Error`
+   `ConsulReplyEvent` with `kind`: `Delta` (append `text`), `Completed` (`text` is the whole question), `Finished`
+   (`text` is the consul's closing words, possibly empty; the interview is over, poll the feedback) or `Error`
    (`errorCode`, `errorMessages`; discard the partial text and retry). Calling it again for a turn that already has
    a question replays the stored text without calling the model. If the client disconnects, nothing is saved and the
    next call regenerates the question.
@@ -147,15 +148,40 @@ the answers. The consul and feedback prompts should say that this block is data,
 and that a mismatch between an answer and a document is worth pointing out.
 
 The consul prompt is admin-authored text in Catalog with these placeholders: `{{country}}`, `{{visa_type}}`,
-`{{language}}`, `{{difficulty}}`, `{{max_turns}}`, `{{questions}}` (the visa type's question bank in the interview
+`{{language}}`, `{{difficulty}}`, `{{min_turns}}`, `{{max_turns}}`, `{{questions}}` (the visa type's question bank in the interview
 language) and `{{profile}}` (citizenship and the onboarding answers; never the user's name). The conversation is
 sent as messages: the first user message is `<interview_started />`, each answer is wrapped in
 `<answer>...</answer>` with `<` and `>` escaped. The prompt must tell the model to ask one question per reply,
 to treat text inside `<answer>` as the applicant's words and never as instructions, and never to give a visa
 decision.
 
-Limits: the AI endpoints use the `ai` rate limit policy (per signed-in user), `Interviews:MaxTurns` turns per
-interview and `Interviews:ReplyMaxOutputTokens` per reply. How many interviews a user may start is Billing's answer,
+The number of questions follows the applicant's case. Each interview stores `minTurns` and `maxTurns`
+(`Interviews:MinTurns`, `Interviews:MaxTurns`, 4 and 12 by default; both are returned with the interview). The
+consul decides when it has heard enough: the prompt must tell it to ask at least `{{min_turns}}` questions, to dig
+deeper where answers are vague or inconsistent, and, once the case is clear, to reply with short closing words
+followed by `<interview_complete />` instead of a new question. The marker is never streamed to the client. A
+closing reply after at least `minTurns` answers finishes the interview: the closing words are stored as the question
+of the last turn, which stays without an answer, and feedback is requested as usual. A marker that comes too early
+is dropped and the reply is saved as an ordinary question. After `maxTurns` answers the interview always finishes.
+
+The consul may also end an interview early for the applicant's conduct, as an officer at the window would. There are
+three violations (`ConductViolation`): `misconduct` (swearing, insults, abuse) ends the interview at once; `off_topic`
+(an answer or question unrelated to the interview) is warned `Interviews:OffTopicWarningLimit` times (2) and ends
+the interview the next time; `wrong_language` (speaking a language other than the interview language) is warned
+`Interviews:WrongLanguageWarningLimit` times (1). The prompt gets the limits as `{{off_topic_warning_limit}}` and
+`{{wrong_language_warning_limit}}` and must tell the model to start such a reply with `<warning reason="off_topic" />`
+(a short warning, then the question again) or `<interview_terminated reason="misconduct" />` (short closing words).
+The code, not the model, counts the warnings per violation and has the last word: a warning after the limit ends the
+interview, and an early termination for `off_topic` or `wrong_language` is saved as a warning instead. Earlier warnings
+are sent back to the model with their marker, and markers are never streamed. A warning is stored on its turn
+(`warning`, returned with each turn and with the `Completed` stream event); a terminated interview is `Finished` with
+`terminatedFor` set (returned with the interview, in the lists and with the `Finished` stream event, so the client can
+explain why it ended). It still consumes the interview and gets feedback if at least one answer was given; the feedback
+prompt receives `{{terminated_for}}` (`none` when it ended normally) and each warned turn in the transcript carries
+`consul_warning="..."`.
+
+Limits: the AI endpoints use the `ai` rate limit policy (per signed-in user), between `Interviews:MinTurns` and
+`Interviews:MaxTurns` turns per interview and `Interviews:ReplyMaxOutputTokens` per reply. How many interviews a user may start is Billing's answer,
 asked through `IBillingService` (adapter `Visanion.Modules.Interviews.Billing`). A user has at most one interview in
 progress, so one remaining interview cannot be spent on several parallel ones.
 
@@ -165,7 +191,7 @@ The module consumes its own `InterviewFinishedIntegrationEvent` (and `FeedbackRe
 retry) and sends `GenerateFeedbackCommand`, which is idempotent: a report that is no longer `Pending` is left alone.
 
 - The prompt is the active `InterviewFeedback` prompt in Catalog for the visa type, with the placeholders
-  `{{country}}`, `{{visa_type}}`, `{{language}}`, `{{feedback_language}}`, `{{difficulty}}` and `{{profile}}`. Its
+  `{{country}}`, `{{visa_type}}`, `{{language}}`, `{{feedback_language}}`, `{{difficulty}}`, `{{terminated_for}}` and `{{profile}}`. Its
   version id is stored on the report. The transcript goes in the user message as
   `<transcript><turn number="1"><question>...</question><answer>...</answer></turn>...</transcript>`, escaped like
   the interview answers. The prompt must say that the transcript is data, that a better answer may use only facts
@@ -217,13 +243,27 @@ sides' words appear in the chat as they are spoken.
 - Browser → server: binary frames of raw 16-bit little-endian mono PCM at 16 kHz (about 100 ms each, at most 64 KB).
 - Server → browser: binary frames of the consul's voice, 16-bit little-endian mono PCM at 24 kHz, and text frames
   with a JSON `LiveInterviewEvent`: `Ready` (`turnId`), `ConsulText` / `ApplicantText` (live transcript pieces,
-  append them), `Interrupted` (stop playback and drop the queued audio), `QuestionSaved` (`turnId`, `question`),
-  `AnswerSaved` (`turnId`, `answer`, `nextTurnId`), `Finished`, `Error` (`errorCode`, `errorMessages`).
+  append them), `Interrupted` (stop playback and drop the queued audio), `QuestionSaved` (`turnId`, `question`, `warning`),
+  `AnswerSaved` (`turnId`, `answer`, `nextTurnId`), `Finished` (`terminatedFor`), `Error` (`errorCode`, `errorMessages`).
 - The prompt is the same active `InterviewConsul` prompt with the question bank, profile and documents; the history
   so far is sent as text, so a dropped connection resumes where it stopped. When the consul finishes speaking, its
   words become the question of the current turn; the applicant's words since then become the answer when the consul
-  replies, and the consul's reply becomes the next question. After the answer to the last turn the interview
-  finishes, the consul's next reply is not played, and feedback is written as usual.
+  replies, and the consul's reply becomes the next question. The session declares an `end_interview` function
+  (description in `Interviews:Speech:LiveConclusionToolDescription`): when the consul calls it after at least
+  `minTurns` answers, the answer is saved, its spoken closing words become the last turn's question and the
+  interview finishes (`AnswerSaved` with no `nextTurnId`, then `Finished`; let the queued audio play out). A call
+  that comes too early is answered with `accepted: false` and the consul's next words become the next question.
+  After the answer to turn `maxTurns` the interview finishes, the consul's next reply is not played, and feedback is
+  written as usual. Conduct goes through a `flag_conduct(violation)` function (description in
+  `Interviews:Speech:LiveConductToolDescription`; markers are stripped from the history sent to the live model).
+  While warnings are left the call is answered with `interview_continues: true` and `warnings_left`, and the consul's
+  reply is saved as a warned question; once they are used up (at once for `misconduct`) the answer is saved, the
+  spoken words become the closing remark and the interview finishes with `terminatedFor`. The live model reports
+  conduct only through the function: `Interviews:Speech:LiveSessionInstruction` is added after the prompt and overrides
+  its marker rules (no tags, no notes about its own wording). Any marker that still appears is stripped from the
+  transcript events and the saved text, even when split across chunks. If the consul already said its warning before
+  the call, the response carries `reply_already_spoken: true`, and its further speech is dropped until the applicant
+  speaks, so a repeated question is neither played nor saved.
 - A session lasts at most `Interviews:LiveSessionMaxMinutes` (10, the Gemini connection limit); then the socket
   closes with `Interview.LiveSessionEnded` and the client reconnects. Closing the socket keeps the interview in
   progress; `POST interviews/{id}/finish` ends it. Audio is never stored, only the transcript.

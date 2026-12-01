@@ -75,6 +75,7 @@ internal sealed class StartInterviewCommandHandler(
             request.Difficulty,
             request.Mode,
             prompt.Data.Id,
+            options.Value.MinTurns,
             options.Value.MaxTurns,
             dateTimeProvider.UtcNow);
 

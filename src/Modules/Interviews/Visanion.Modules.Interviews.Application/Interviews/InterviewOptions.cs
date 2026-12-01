@@ -1,10 +1,18 @@
 namespace Visanion.Modules.Interviews.Application.Interviews;
 
+using Visanion.Modules.Interviews.Domain.Interviews;
+
 public sealed class InterviewOptions
 {
     public const string SectionName = "Interviews";
 
-    public int MaxTurns { get; init; } = 10;
+    public int MinTurns { get; init; } = 4;
+
+    public int MaxTurns { get; init; } = 12;
+
+    public int OffTopicWarningLimit { get; init; } = 2;
+
+    public int WrongLanguageWarningLimit { get; init; } = 1;
 
     public int ReplyMaxOutputTokens { get; init; } = 400;
 
@@ -13,4 +21,12 @@ public sealed class InterviewOptions
     public int FeedbackMaxAttempts { get; init; } = 3;
 
     public int LiveSessionMaxMinutes { get; init; } = 10;
+
+    public int WarningLimit(ConductViolation violation) =>
+        violation switch
+        {
+            ConductViolation.OffTopic => OffTopicWarningLimit,
+            ConductViolation.WrongLanguage => WrongLanguageWarningLimit,
+            _ => 0
+        };
 }

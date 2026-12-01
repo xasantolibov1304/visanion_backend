@@ -250,6 +250,10 @@ namespace Visanion.Modules.Interviews.Infrastructure.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("question");
 
+                    b.Property<int?>("Warning")
+                        .HasColumnType("integer")
+                        .HasColumnName("warning");
+
                     b.HasKey("Id")
                         .HasName("pk_interview_turns");
 
@@ -301,6 +305,10 @@ namespace Visanion.Modules.Interviews.Infrastructure.Database.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("max_turns");
 
+                    b.Property<int>("MinTurns")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_turns");
+
                     b.Property<int>("Mode")
                         .HasColumnType("integer")
                         .HasColumnName("mode");
@@ -316,6 +324,10 @@ namespace Visanion.Modules.Interviews.Infrastructure.Database.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");
+
+                    b.Property<int?>("TerminatedFor")
+                        .HasColumnType("integer")
+                        .HasColumnName("terminated_for");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")

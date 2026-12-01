@@ -20,13 +20,17 @@ internal static class InterviewPromptRenderer
         string template,
         Interview interview,
         ApplicantProfile profile,
-        IReadOnlyList<string> questions) =>
+        IReadOnlyList<string> questions,
+        InterviewOptions options) =>
         new StringBuilder(template)
             .Replace("{{country}}", interview.CountryCode)
             .Replace("{{visa_type}}", interview.VisaTypeCode)
             .Replace("{{language}}", interview.Language)
             .Replace("{{difficulty}}", interview.Difficulty.ToString())
-            .Replace("{{max_turns}}", interview.MaxTurns.ToString(CultureInfo.InvariantCulture))
+            .Replace("{{min_turns}}", Number(interview.MinTurns))
+            .Replace("{{max_turns}}", Number(interview.MaxTurns))
+            .Replace("{{off_topic_warning_limit}}", Number(options.OffTopicWarningLimit))
+            .Replace("{{wrong_language_warning_limit}}", Number(options.WrongLanguageWarningLimit))
             .Replace("{{questions}}", RenderQuestions(questions))
             .Replace("{{profile}}", RenderProfile(profile))
             .ToString();
@@ -39,7 +43,7 @@ internal static class InterviewPromptRenderer
 
         foreach (var turn in previousTurns.Where(turn => turn is { IsAsked: true, IsAnswered: true }))
         {
-            messages.Add(new ModelMessage(ModelRole.Assistant, turn.Question!));
+            messages.Add(new ModelMessage(ModelRole.Assistant, ConsulMarkers.WithWarning(turn.Warning, turn.Question!)));
             messages.Add(new ModelMessage(ModelRole.User, WrapAnswer(turn.Answer!)));
         }
 
@@ -100,6 +104,8 @@ internal static class InterviewPromptRenderer
 
         return string.Join('\n', lines);
     }
+
+    private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 
     private static string Format(DateOnly? date) =>
         date?.ToString(DateFormat, CultureInfo.InvariantCulture) ?? NotProvided;

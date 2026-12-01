@@ -68,7 +68,8 @@ internal sealed class RunLiveInterviewCommandHandler(
             unitOfWork,
             feedbackReports,
             eventOutbox,
-            dateTimeProvider);
+            dateTimeProvider,
+            options.Value);
 
         return await conversation.RunAsync(session, timeLimit.Token);
     }
@@ -83,7 +84,7 @@ internal sealed class RunLiveInterviewCommandHandler(
             return Result.Failure<LiveConsulSetup>(modelRequest.Error);
         }
 
-        List<ModelMessage> history = [.. modelRequest.Data.Messages];
+        List<ModelMessage> history = [.. modelRequest.Data.Messages.Select(message => message with { Text = ConsulMarkers.Strip(message.Text) })];
         if (currentTurn.IsAsked)
         {
             history.Add(new ModelMessage(ModelRole.Assistant, currentTurn.Question!));

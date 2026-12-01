@@ -21,8 +21,10 @@ internal sealed class InterviewConfiguration : IEntityTypeConfiguration<Intervie
         builder.Property(x => x.Mode).IsRequired();
         builder.Property(x => x.Difficulty).IsRequired();
         builder.Property(x => x.Interviewer).IsRequired();
+        builder.Property(x => x.MinTurns).IsRequired();
         builder.Property(x => x.MaxTurns).IsRequired();
         builder.Property(x => x.Status).IsRequired();
+        builder.Property(x => x.TerminatedFor);
         builder.Property(x => x.StartedOnUtc).IsRequired();
 
         builder.HasMany(x => x.Turns)

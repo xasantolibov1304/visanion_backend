@@ -3,6 +3,8 @@ namespace Visanion.Modules.Interviews.Infrastructure.Speech;
 using System.Text.Json;
 using Visanion.Common.Application.Ai;
 using Visanion.Modules.Interviews.Application.Abstractions.Speech;
+using Visanion.Modules.Interviews.Application.Interviews.Prompts;
+using Visanion.Modules.Interviews.Domain.Interviews;
 
 internal static class GeminiLiveEvents
 {
@@ -18,6 +20,11 @@ internal static class GeminiLiveEvents
             {
                 yield return liveEvent;
             }
+        }
+
+        foreach (var liveEvent in FunctionCalls(message))
+        {
+            yield return liveEvent;
         }
 
         if (message.TryGetProperty("usageMetadata", out var usage))
@@ -58,6 +65,49 @@ internal static class GeminiLiveEvents
             yield return LiveConsulEvent.ConsulTurnEnded();
         }
     }
+
+    private static IEnumerable<LiveConsulEvent> FunctionCalls(JsonElement message)
+    {
+        if (!message.TryGetProperty("toolCall", out var toolCall)
+            || !toolCall.TryGetProperty("functionCalls", out var calls)
+            || calls.ValueKind != JsonValueKind.Array)
+        {
+            yield break;
+        }
+
+        foreach (var call in calls.EnumerateArray())
+        {
+            if (FunctionCall(call) is { } liveEvent)
+            {
+                yield return liveEvent;
+            }
+        }
+    }
+
+    private static LiveConsulEvent? FunctionCall(JsonElement call)
+    {
+        if (Text(call, "id") is not { } id)
+        {
+            return null;
+        }
+
+        return Text(call, "name") switch
+        {
+            GeminiLiveMessages.ConclusionTool => LiveConsulEvent.ConclusionRequested(id),
+            GeminiLiveMessages.ConductTool when Violation(call) is { } violation => LiveConsulEvent.ConductFlagged(id, violation),
+            _ => null
+        };
+    }
+
+    private static ConductViolation? Violation(JsonElement call) =>
+        call.TryGetProperty("args", out var args)
+            ? ConsulMarkers.Parse(Text(args, GeminiLiveMessages.ViolationArgument))
+            : null;
+
+    private static string? Text(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 
     private static IEnumerable<byte[]> Audio(JsonElement content)
     {

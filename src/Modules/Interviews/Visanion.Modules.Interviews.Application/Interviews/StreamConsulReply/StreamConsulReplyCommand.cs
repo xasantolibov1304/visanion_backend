@@ -1,7 +1,7 @@
 namespace Visanion.Modules.Interviews.Application.Interviews.StreamConsulReply;
 
 using System.Runtime.CompilerServices;
-using System.Text;
+using Microsoft.Extensions.Options;
 using Visanion.Common.Application.Ai;
 using Visanion.Common.Application.Clock;
 using Visanion.Common.Application.Messaging;
@@ -10,6 +10,7 @@ using Visanion.Modules.Interviews.Application.Abstractions.Authentication;
 using Visanion.Modules.Interviews.Application.Abstractions.Data;
 using Visanion.Modules.Interviews.Application.Abstractions.Events;
 using Visanion.Modules.Interviews.Application.Interviews.Prompts;
+using Visanion.Modules.Interviews.Domain.FeedbackReports;
 using Visanion.Modules.Interviews.Domain.Interviews;
 using Visanion.Modules.Interviews.Domain.InterviewTurns;
 
@@ -18,11 +19,13 @@ public sealed record StreamConsulReplyCommand(Guid InterviewId, Guid TurnId) : I
 internal sealed class StreamConsulReplyCommandHandler(
     IUnitOfWork unitOfWork,
     IInterviewRepository repository,
+    IFeedbackReportRepository feedbackReports,
     ICurrentUser currentUser,
     ConsulRequestBuilder requestBuilder,
     ILanguageModel languageModel,
     IEventOutbox eventOutbox,
-    IDateTimeProvider dateTimeProvider) : IStreamCommandHandler<StreamConsulReplyCommand, ConsulReplyEvent>
+    IDateTimeProvider dateTimeProvider,
+    IOptions<InterviewOptions> options) : IStreamCommandHandler<StreamConsulReplyCommand, ConsulReplyEvent>
 {
     public async IAsyncEnumerable<ConsulReplyEvent> Handle(
         StreamConsulReplyCommand request,
@@ -45,7 +48,7 @@ internal sealed class StreamConsulReplyCommandHandler(
         if (turn.IsAsked)
         {
             yield return ConsulReplyEvent.Delta(turn.Question!);
-            yield return ConsulReplyEvent.Completed(turn.Question!);
+            yield return Outcome(interview, turn);
             yield break;
         }
 
@@ -56,7 +59,7 @@ internal sealed class StreamConsulReplyCommandHandler(
             yield break;
         }
 
-        var reply = new StringBuilder();
+        var reply = new ConsulReplyText();
         ModelUsage? usage = null;
 
         await foreach (var chunk in languageModel.StreamAsync(modelRequest.Data, cancellationToken))
@@ -67,19 +70,28 @@ internal sealed class StreamConsulReplyCommandHandler(
                 break;
             }
 
-            if (!string.IsNullOrEmpty(chunk.TextDelta))
+            if (!string.IsNullOrEmpty(chunk.TextDelta) && reply.Append(chunk.TextDelta) is { Length: > 0 } delta)
             {
-                reply.Append(chunk.TextDelta);
-                yield return ConsulReplyEvent.Delta(chunk.TextDelta);
+                yield return ConsulReplyEvent.Delta(delta);
             }
 
             usage = chunk.Usage ?? usage;
         }
 
-        var saved = await SaveQuestionAsync(interview, turn, reply.ToString().Trim(), usage, cancellationToken);
+        if (usage is not null && reply.Flush() is { Length: > 0 } rest)
+        {
+            yield return ConsulReplyEvent.Delta(rest);
+        }
 
-        yield return saved.IsSuccess ? ConsulReplyEvent.Completed(turn.Question!) : ConsulReplyEvent.Failed(saved.Error);
+        var saved = await SaveReplyAsync(interview, turn, reply, usage, cancellationToken);
+
+        yield return saved.IsFailure ? ConsulReplyEvent.Failed(saved.Error) : Outcome(interview, turn);
     }
+
+    private static ConsulReplyEvent Outcome(Interview interview, InterviewTurn turn) =>
+        interview.IsInProgress || turn.IsAnswered
+            ? ConsulReplyEvent.Completed(turn.Question!, turn.Warning)
+            : ConsulReplyEvent.Finished(turn.Question, interview.TerminatedFor);
 
     private async Task<Result<ModelRequest>> BuildRequestAsync(
         Interview interview,
@@ -99,24 +111,33 @@ internal sealed class StreamConsulReplyCommandHandler(
         return await requestBuilder.BuildAsync(interview, turn, cancellationToken);
     }
 
-    private async Task<Result> SaveQuestionAsync(
+    private async Task<Result> SaveReplyAsync(
         Interview interview,
         InterviewTurn turn,
-        string question,
+        ConsulReplyText reply,
         ModelUsage? usage,
         CancellationToken cancellationToken)
     {
-        if (usage is null || question.Length == 0)
+        var violation = reply.Violation;
+        var concludes = violation is null && reply.IsClosing && interview.CanConclude;
+        var ends = concludes || (violation is { } v && interview.HasUsedUpWarnings(v, options.Value.WarningLimit(v)));
+
+        if (usage is null || (reply.Text.Length == 0 && !ends))
         {
             return Result.Failure(InterviewErrors.ModelUnavailable);
         }
 
         var utcNow = dateTimeProvider.UtcNow;
 
-        var asked = interview.AskQuestion(turn.Id, question, utcNow);
-        if (asked.IsFailure)
+        var recorded = Record(interview, turn, reply.Text, violation, concludes, utcNow);
+        if (recorded.IsFailure)
         {
-            return asked;
+            return recorded;
+        }
+
+        if (!interview.IsInProgress)
+        {
+            InterviewCompletion.Record(interview, feedbackReports, eventOutbox, utcNow);
         }
 
         eventOutbox.Add(InterviewIntegrationEvents.AiUsage(interview, InterviewIntegrationEvents.ConsulTurnPurpose, usage, utcNow));
@@ -124,5 +145,23 @@ internal sealed class StreamConsulReplyCommandHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
+    }
+
+    private Result Record(
+        Interview interview,
+        InterviewTurn turn,
+        string text,
+        ConductViolation? violation,
+        bool concludes,
+        DateTime utcNow)
+    {
+        if (violation is { } addressed)
+        {
+            return interview.AddressViolation(turn.Id, addressed, text, options.Value.WarningLimit(addressed), utcNow);
+        }
+
+        return concludes
+            ? interview.Conclude(turn.Id, text, utcNow)
+            : interview.AskQuestion(turn.Id, text, utcNow);
     }
 }

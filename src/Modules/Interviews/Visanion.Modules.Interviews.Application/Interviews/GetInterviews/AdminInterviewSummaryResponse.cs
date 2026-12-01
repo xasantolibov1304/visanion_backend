@@ -11,5 +11,6 @@ public sealed record AdminInterviewSummaryResponse(
     InterviewerKind Interviewer,
     InterviewMode Mode,
     InterviewStatus Status,
+    ConductViolation? TerminatedFor,
     DateTime StartedOnUtc,
     DateTime? FinishedOnUtc);

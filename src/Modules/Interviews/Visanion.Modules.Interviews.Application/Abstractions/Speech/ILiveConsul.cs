@@ -2,6 +2,7 @@ namespace Visanion.Modules.Interviews.Application.Abstractions.Speech;
 
 using Visanion.Common.Application.Ai;
 using Visanion.Common.Domain;
+using Visanion.Modules.Interviews.Domain.Interviews;
 
 public interface ILiveConsul
 {
@@ -13,6 +14,14 @@ public interface ILiveConsulSession : IAsyncDisposable
     Task SendAudioAsync(ReadOnlyMemory<byte> pcm, CancellationToken cancellationToken = default);
 
     IAsyncEnumerable<LiveConsulEvent> ReadEventsAsync(CancellationToken cancellationToken = default);
+
+    Task DeclineConclusionAsync(string callId, CancellationToken cancellationToken = default);
+
+    Task AcknowledgeWarningAsync(
+        string callId,
+        int warningsLeft,
+        bool replyAlreadySpoken,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed record LiveConsulSetup(string SystemPrompt, IReadOnlyList<ModelMessage> History, bool ConsulSpeaksFirst);
@@ -21,7 +30,9 @@ public sealed record LiveConsulEvent(
     LiveConsulEventKind Kind,
     string? Text = null,
     byte[]? Audio = null,
-    ModelUsage? Usage = null)
+    ModelUsage? Usage = null,
+    string? CallId = null,
+    ConductViolation? Violation = null)
 {
     public static LiveConsulEvent ConsulAudio(byte[] audio) => new(LiveConsulEventKind.ConsulAudio, Audio: audio);
 
@@ -34,6 +45,12 @@ public sealed record LiveConsulEvent(
     public static LiveConsulEvent ConsulTurnEnded() => new(LiveConsulEventKind.ConsulTurnEnded);
 
     public static LiveConsulEvent UsageReported(ModelUsage usage) => new(LiveConsulEventKind.Usage, Usage: usage);
+
+    public static LiveConsulEvent ConclusionRequested(string callId) =>
+        new(LiveConsulEventKind.ConclusionRequested, CallId: callId);
+
+    public static LiveConsulEvent ConductFlagged(string callId, ConductViolation violation) =>
+        new(LiveConsulEventKind.ConductFlagged, CallId: callId, Violation: violation);
 }
 
 public enum LiveConsulEventKind
@@ -43,5 +60,7 @@ public enum LiveConsulEventKind
     ApplicantText = 3,
     Interrupted = 4,
     ConsulTurnEnded = 5,
-    Usage = 6
+    Usage = 6,
+    ConclusionRequested = 7,
+    ConductFlagged = 8
 }

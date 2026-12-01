@@ -34,6 +34,7 @@ public class StartInterviewCommandHandlerTests
         Assert.Equal(_currentUser.UserId, interview.UserId);
         Assert.Equal(InterviewerKind.Ai, interview.Interviewer);
         Assert.Equal(TestData.PromptVersionId, interview.PromptVersionId);
+        Assert.Equal(2, interview.MinTurns);
         Assert.Equal(5, interview.MaxTurns);
         Assert.Equal(InterviewMode.Voice, interview.Mode);
         Assert.Equal("uz", interview.FeedbackLanguage);
@@ -107,5 +108,5 @@ public class StartInterviewCommandHandlerTests
     }
 
     private StartInterviewCommandHandler Handler() =>
-        new(_unitOfWork, _interviews, _currentUser, _users, _catalog, _billing, _clock, TestData.Options(maxTurns: 5));
+        new(_unitOfWork, _interviews, _currentUser, _users, _catalog, _billing, _clock, TestData.Options(maxTurns: 5, minTurns: 2));
 }

@@ -11,6 +11,7 @@ using Visanion.Modules.Interviews.IntegrationEvents;
 public class StreamConsulReplyCommandHandlerTests
 {
     private readonly FakeInterviewRepository _interviews = new();
+    private readonly FakeFeedbackReportRepository _feedbackReports = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeCurrentUser _currentUser = new();
     private readonly FakeUsersService _users = new();
@@ -80,6 +81,153 @@ public class StreamConsulReplyCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WhenTheConsulClosesAfterEnoughAnswers_FinishesTheInterviewWithItsClosingWords()
+    {
+        var interview = AnsweredInterview(minTurns: 1);
+        var turn = interview.CurrentTurn;
+        _model.Script =
+        [
+            ModelChunk.Text("Thank you. That is all.<interv"),
+            ModelChunk.Text("iew_complete />"),
+            ModelChunk.Completed(FakeLanguageModel.Usage)
+        ];
+
+        var events = await Stream(interview.Id, turn.Id);
+
+        Assert.Equal("Thank you. That is all.", string.Concat(events.Where(e => e.Kind == ConsulReplyEventKind.Delta).Select(e => e.Text)));
+        Assert.Equal(ConsulReplyEventKind.Finished, events[^1].Kind);
+        Assert.Equal("Thank you. That is all.", events[^1].Text);
+        Assert.Equal(InterviewStatus.Finished, interview.Status);
+        Assert.Equal("Thank you. That is all.", turn.Question);
+        Assert.Single(_feedbackReports.Reports);
+        Assert.Single(_outbox.Events.OfType<InterviewFinishedIntegrationEvent>());
+        Assert.Single(_outbox.Events.OfType<AiUsageRecordedIntegrationEvent>());
+        Assert.Equal(1, _unitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheConsulClosesTooEarly_KeepsTheInterviewGoingWithoutTheMarker()
+    {
+        var interview = AnsweredInterview(minTurns: 3);
+        var turn = interview.CurrentTurn;
+        _model.Script = [ModelChunk.Text("Where will you live?<interview_complete />"), ModelChunk.Completed(FakeLanguageModel.Usage)];
+
+        var events = await Stream(interview.Id, turn.Id);
+
+        Assert.Equal(ConsulReplyEventKind.Completed, events[^1].Kind);
+        Assert.True(interview.IsInProgress);
+        Assert.Equal("Where will you live?", turn.Question);
+        Assert.Empty(_feedbackReports.Reports);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheApplicantIsAbusive_EndsTheInterviewAtOnceEvenBeforeTheMinimum()
+    {
+        var interview = AnsweredInterview(minTurns: 3);
+        var turn = interview.CurrentTurn;
+        _model.Script =
+        [
+            ModelChunk.Text("<interview_terminated reason=\"misconduct\" />This interview is over."),
+            ModelChunk.Completed(FakeLanguageModel.Usage)
+        ];
+
+        var events = await Stream(interview.Id, turn.Id);
+
+        Assert.Equal("This interview is over.", string.Concat(events.Where(e => e.Kind == ConsulReplyEventKind.Delta).Select(e => e.Text)));
+        Assert.Equal(ConsulReplyEventKind.Finished, events[^1].Kind);
+        Assert.Equal(ConductViolation.Misconduct, events[^1].TerminatedFor);
+        Assert.Equal(ConductViolation.Misconduct, interview.TerminatedFor);
+        Assert.Equal(InterviewStatus.Finished, interview.Status);
+        Assert.Single(_feedbackReports.Reports);
+        Assert.Single(_outbox.Events.OfType<InterviewFinishedIntegrationEvent>());
+        Assert.Equal(1, _unitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public async Task Handle_WhenAnAnswerIsOffTopic_SavesTheWarningAsTheNextQuestion()
+    {
+        var interview = AnsweredInterview(minTurns: 1);
+        var turn = interview.CurrentTurn;
+        _model.Script =
+        [
+            ModelChunk.Text("<warning reason=\"off_topic\" />Please answer my question. Why this university?"),
+            ModelChunk.Completed(FakeLanguageModel.Usage)
+        ];
+
+        var events = await Stream(interview.Id, turn.Id);
+
+        Assert.Equal(ConsulReplyEventKind.Completed, events[^1].Kind);
+        Assert.Equal(ConductViolation.OffTopic, events[^1].Warning);
+        Assert.True(interview.IsInProgress);
+        Assert.Equal(ConductViolation.OffTopic, turn.Warning);
+        Assert.Equal("Please answer my question. Why this university?", turn.Question);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheConsulEndsForOffTopicTooSoon_GivesAWarningInstead()
+    {
+        var interview = AnsweredInterview(minTurns: 1);
+        var turn = interview.CurrentTurn;
+        _model.Script =
+        [
+            ModelChunk.Text("<interview_terminated reason=\"off_topic\" />Please keep to the interview."),
+            ModelChunk.Completed(FakeLanguageModel.Usage)
+        ];
+
+        await Stream(interview.Id, turn.Id);
+
+        Assert.True(interview.IsInProgress);
+        Assert.Null(interview.TerminatedFor);
+        Assert.Equal(ConductViolation.OffTopic, turn.Warning);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheLanguageWarningIsUsedUp_EndsTheInterviewEvenIfTheConsulOnlyWarns()
+    {
+        var interview = AnsweredInterview(minTurns: 3);
+        interview.AddressViolation(interview.CurrentTurn.Id, ConductViolation.WrongLanguage, "Please answer in English.", 1, _clock.UtcNow);
+        interview.SubmitAnswer("Yana o'zbekcha.", _clock.UtcNow);
+        var turn = interview.CurrentTurn;
+        _model.Script =
+        [
+            ModelChunk.Text("<warning reason=\"wrong_language\" />English, please."),
+            ModelChunk.Completed(FakeLanguageModel.Usage)
+        ];
+
+        var events = await Stream(interview.Id, turn.Id);
+
+        Assert.Equal(ConsulReplyEventKind.Finished, events[^1].Kind);
+        Assert.Equal(ConductViolation.WrongLanguage, events[^1].TerminatedFor);
+        Assert.Equal(ConductViolation.WrongLanguage, interview.TerminatedFor);
+        Assert.Null(turn.Warning);
+    }
+
+    [Fact]
+    public async Task Handle_SendsEarlierWarningsBackToTheModelWithTheirMarker()
+    {
+        var interview = AnsweredInterview(minTurns: 1);
+        interview.AddressViolation(interview.CurrentTurn.Id, ConductViolation.OffTopic, "Stay on topic. Who pays?", 2, _clock.UtcNow);
+        interview.SubmitAnswer("My father.", _clock.UtcNow);
+
+        await Stream(interview.Id, interview.CurrentTurn.Id);
+
+        var request = Assert.Single(_model.Requests);
+        Assert.Equal("<warning reason=\"off_topic\" />Stay on topic. Who pays?", request.Messages[3].Text);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheClosingTurnIsRequestedAgain_ReplaysItAsFinished()
+    {
+        var interview = AnsweredInterview(minTurns: 1);
+        interview.Conclude(interview.CurrentTurn.Id, "That is all.", _clock.UtcNow);
+
+        var events = await Stream(interview.Id, interview.CurrentTurn.Id);
+
+        Assert.Equal(ConsulReplyEventKind.Finished, events[^1].Kind);
+        Assert.Empty(_model.Requests);
+    }
+
+    [Fact]
     public async Task Handle_WhenTheTurnAlreadyHasAQuestion_ReplaysItWithoutCallingTheModel()
     {
         var interview = _interviews.AddInProgress(_currentUser.UserId);
@@ -140,6 +288,13 @@ public class StreamConsulReplyCommandHandlerTests
         Assert.Equal(InterviewErrors.AlreadyFinished.Code, Assert.Single(events).ErrorCode);
     }
 
+    private Interview AnsweredInterview(int minTurns)
+    {
+        var interview = _interviews.AddInProgress(_currentUser.UserId, maxTurns: 5, minTurns: minTurns);
+        interview.SubmitAnswer("To study.", _clock.UtcNow);
+        return interview;
+    }
+
     private Task<List<ConsulReplyEvent>> Stream(Guid interviewId, Guid turnId) =>
         TestData.ToListAsync(Handler().Handle(new StreamConsulReplyCommand(interviewId, turnId), default));
 
@@ -147,9 +302,11 @@ public class StreamConsulReplyCommandHandlerTests
         new(
             _unitOfWork,
             _interviews,
+            _feedbackReports,
             _currentUser,
             new ConsulRequestBuilder(_catalog, _users, _documents, TestData.Options()),
             _model,
             _outbox,
-            _clock);
+            _clock,
+            TestData.Options());
 }

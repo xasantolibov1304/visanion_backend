@@ -50,6 +50,8 @@ internal static class InterviewList
             i.difficulty AS {nameof(InterviewSummaryResponse.Difficulty)},
             i.interviewer AS {nameof(InterviewSummaryResponse.Interviewer)},
             i.status AS {nameof(InterviewSummaryResponse.Status)},
+            i.terminated_for AS {nameof(InterviewSummaryResponse.TerminatedFor)},
+            i.min_turns AS {nameof(InterviewSummaryResponse.MinTurns)},
             i.max_turns AS {nameof(InterviewSummaryResponse.MaxTurns)},
             i.started_on_utc AS {nameof(InterviewSummaryResponse.StartedOnUtc)},
             i.finished_on_utc AS {nameof(InterviewSummaryResponse.FinishedOnUtc)}

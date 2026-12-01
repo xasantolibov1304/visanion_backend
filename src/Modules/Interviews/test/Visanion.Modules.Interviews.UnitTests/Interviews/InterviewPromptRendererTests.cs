@@ -15,12 +15,13 @@ public class InterviewPromptRendererTests
         var profile = _users.AddProfile(interview.UserId);
 
         var prompt = InterviewPromptRenderer.RenderSystemPrompt(
-            "{{country}} {{visa_type}} {{language}} {{difficulty}} {{max_turns}}\n{{questions}}\n{{profile}}",
+            "{{country}} {{visa_type}} {{language}} {{difficulty}} {{min_turns}}-{{max_turns}} {{off_topic_warning_limit}}/{{wrong_language_warning_limit}}\n{{questions}}\n{{profile}}",
             interview,
             profile,
-            ["What will you study?", "Who pays?"]);
+            ["What will you study?", "Who pays?"],
+            TestData.Options().Value);
 
-        Assert.StartsWith("US F-1 en Normal 3\n1. What will you study?\n2. Who pays?\n", prompt);
+        Assert.StartsWith("US F-1 en Normal 1-3 2/1\n1. What will you study?\n2. Who pays?\n", prompt);
         Assert.Contains("Citizenship: UZ", prompt);
         Assert.Contains("Interview date: 2026-02-10", prompt);
         Assert.Contains("Refusal count: not provided", prompt);

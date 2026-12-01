@@ -3,6 +3,7 @@ namespace Visanion.Modules.Interviews.UnitTests.Interviews.Live;
 using System.Text.Json;
 using Visanion.Common.Application.Ai;
 using Visanion.Modules.Interviews.Application.Abstractions.Speech;
+using Visanion.Modules.Interviews.Domain.Interviews;
 using Visanion.Modules.Interviews.Infrastructure.Speech;
 
 public class GeminiLiveEventsTests
@@ -95,6 +96,88 @@ public class GeminiLiveEventsTests
 
         Assert.False(json["turnComplete"]!.GetValue<bool>());
         Assert.Equal("model", json["turns"]![1]!["role"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Read_TurnsTheEndInterviewCallIntoAConclusionRequestAndIgnoresOtherCalls()
+    {
+        using var message = JsonDocument.Parse(
+            """{"toolCall":{"functionCalls":[{"id":"call-1","name":"end_interview","args":{}},{"id":"call-2","name":"other"}]}}""");
+
+        var liveEvent = Assert.Single(GeminiLiveEvents.Read(message.RootElement, "m"));
+
+        Assert.Equal(LiveConsulEventKind.ConclusionRequested, liveEvent.Kind);
+        Assert.Equal("call-1", liveEvent.CallId);
+    }
+
+    [Fact]
+    public void Setup_DeclaresTheEndInterviewTool()
+    {
+        var speech = new SpeechOptions { LiveModel = "gemini-live", LiveConclusionToolDescription = "End it." };
+
+        var declaration = GeminiLiveMessages.Setup(new LiveConsulSetup("p", [], true), speech)["setup"]!["tools"]![0]!["functionDeclarations"]![0]!;
+
+        Assert.Equal("end_interview", declaration["name"]!.GetValue<string>());
+        Assert.Equal("End it.", declaration["description"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void ConclusionDeclined_AnswersTheCallWithItsId()
+    {
+        var response = GeminiLiveMessages.ConclusionDeclined("call-1")["toolResponse"]!["functionResponses"]![0]!;
+
+        Assert.Equal("call-1", response["id"]!.GetValue<string>());
+        Assert.Equal("end_interview", response["name"]!.GetValue<string>());
+        Assert.False(response["response"]!["accepted"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void Read_TurnsTheConductCallIntoAFlagWithItsViolation()
+    {
+        using var message = JsonDocument.Parse(
+            """{"toolCall":{"functionCalls":[{"id":"call-1","name":"flag_conduct","args":{"violation":"wrong_language"}},{"id":"call-2","name":"flag_conduct","args":{"violation":"unknown"}}]}}""");
+
+        var liveEvent = Assert.Single(GeminiLiveEvents.Read(message.RootElement, "m"));
+
+        Assert.Equal(LiveConsulEventKind.ConductFlagged, liveEvent.Kind);
+        Assert.Equal("call-1", liveEvent.CallId);
+        Assert.Equal(ConductViolation.WrongLanguage, liveEvent.Violation);
+    }
+
+    [Fact]
+    public void Setup_DeclaresTheConductToolWithItsViolations()
+    {
+        var speech = new SpeechOptions { LiveModel = "gemini-live", LiveConductToolDescription = "Flag it." };
+
+        var declaration = GeminiLiveMessages.Setup(new LiveConsulSetup("p", [], true), speech)["setup"]!["tools"]![0]!["functionDeclarations"]![1]!;
+
+        Assert.Equal("flag_conduct", declaration["name"]!.GetValue<string>());
+        Assert.Equal("Flag it.", declaration["description"]!.GetValue<string>());
+        Assert.Equal(
+            ["misconduct", "off_topic", "wrong_language"],
+            declaration["parameters"]!["properties"]!["violation"]!["enum"]!.AsArray().Select(value => value!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void Setup_AddsTheLiveSessionInstructionBeforeTheDeliveryInstruction()
+    {
+        var speech = new SpeechOptions { LiveModel = "m", LiveSessionInstruction = "No tags.", LiveDeliveryInstruction = "Speak." };
+
+        var parts = GeminiLiveMessages.Setup(new LiveConsulSetup("p", [], true), speech)["setup"]!["systemInstruction"]!["parts"]!.AsArray();
+
+        Assert.Equal(["p", "No tags.", "Speak."], parts.Select(part => part!["text"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void WarningAcknowledged_TellsTheConsulHowManyWarningsAreLeft()
+    {
+        var response = GeminiLiveMessages.WarningAcknowledged("call-1", 1, true)["toolResponse"]!["functionResponses"]![0]!;
+
+        Assert.Equal("call-1", response["id"]!.GetValue<string>());
+        Assert.Equal("flag_conduct", response["name"]!.GetValue<string>());
+        Assert.Equal(1, response["response"]!["warnings_left"]!.GetValue<int>());
+        Assert.True(response["response"]!["reply_already_spoken"]!.GetValue<bool>());
+        Assert.Equal(GeminiLiveMessages.WaitForApplicantStep, response["response"]!["next_step"]!.GetValue<string>());
     }
 
     [Fact]

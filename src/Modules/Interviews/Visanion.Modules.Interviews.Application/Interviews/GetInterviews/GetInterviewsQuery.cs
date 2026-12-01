@@ -56,6 +56,7 @@ internal sealed class GetInterviewsQueryHandler(IDbConnectionFactory dbConnectio
             i.interviewer AS {nameof(AdminInterviewSummaryResponse.Interviewer)},
             i.mode AS {nameof(AdminInterviewSummaryResponse.Mode)},
             i.status AS {nameof(AdminInterviewSummaryResponse.Status)},
+            i.terminated_for AS {nameof(AdminInterviewSummaryResponse.TerminatedFor)},
             i.started_on_utc AS {nameof(AdminInterviewSummaryResponse.StartedOnUtc)},
             i.finished_on_utc AS {nameof(AdminInterviewSummaryResponse.FinishedOnUtc)}
         FROM interviews.interviews i

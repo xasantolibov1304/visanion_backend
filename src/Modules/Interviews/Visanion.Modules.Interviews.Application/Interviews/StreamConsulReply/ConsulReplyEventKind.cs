@@ -4,5 +4,6 @@ public enum ConsulReplyEventKind
 {
     Delta,
     Completed,
-    Error
+    Error,
+    Finished
 }
