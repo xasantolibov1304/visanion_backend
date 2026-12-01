@@ -1,6 +1,5 @@
 namespace Visanion.Modules.Billing.Application.BillingAccounts.GetUserBilling;
 
-using Microsoft.Extensions.Options;
 using Visanion.Common.Application.Clock;
 using Visanion.Common.Application.Data;
 using Visanion.Common.Application.Messaging;
@@ -10,8 +9,7 @@ public sealed record GetUserBillingQuery(Guid UserId, string Locale) : IQuery<Bi
 
 internal sealed class GetUserBillingQueryHandler(
     IDbConnectionFactory dbConnectionFactory,
-    IDateTimeProvider dateTimeProvider,
-    IOptions<BillingOptions> options) : IQueryHandler<GetUserBillingQuery, BillingSummaryResponse>
+    IDateTimeProvider dateTimeProvider) : IQueryHandler<GetUserBillingQuery, BillingSummaryResponse>
 {
     public async Task<Result<BillingSummaryResponse>> Handle(GetUserBillingQuery request, CancellationToken cancellationToken)
     {
@@ -23,8 +21,7 @@ internal sealed class GetUserBillingQueryHandler(
                 request.UserId,
                 request.Locale,
                 utcNow,
-                utcNow.Date,
-                options.Value.TrialInterviews),
+                utcNow.Date),
             cancellationToken);
     }
 }

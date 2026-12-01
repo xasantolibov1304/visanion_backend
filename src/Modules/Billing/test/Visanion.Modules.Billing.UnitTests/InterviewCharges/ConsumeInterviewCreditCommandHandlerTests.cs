@@ -9,6 +9,7 @@ public class ConsumeInterviewCreditCommandHandlerTests
     private readonly FakeBillingAccountRepository _accounts = new();
     private readonly FakeInterviewChargeRepository _charges = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeUsageLimitRepository _limits = new();
     private readonly Guid _userId = Guid.NewGuid();
 
     [Fact]
@@ -24,6 +25,17 @@ public class ConsumeInterviewCreditCommandHandlerTests
         Assert.Equal(ChargeKind.Trial, charge.Kind);
         Assert.Equal(1, Assert.Single(_accounts.Accounts).TrialInterviewsUsed);
         Assert.Equal(1, _unitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheAdminTurnedTheTrialOff_DoesNotChargeTheTrial()
+    {
+        _limits.Current.TrialInterviews = 0;
+
+        await Handler().Handle(new ConsumeInterviewCreditCommand(Guid.NewGuid(), _userId, 3), default);
+
+        Assert.NotEqual(ChargeKind.Trial, Assert.Single(_charges.Charges).Kind);
+        Assert.Equal(0, Assert.Single(_accounts.Accounts).TrialInterviewsUsed);
     }
 
     [Fact]
@@ -50,5 +62,5 @@ public class ConsumeInterviewCreditCommandHandlerTests
     }
 
     private ConsumeInterviewCreditCommandHandler Handler() =>
-        new(_unitOfWork, _accounts, _charges, new FakeClock(), TestData.Options());
+        new(_unitOfWork, _accounts, _charges, _limits, new FakeClock());
 }

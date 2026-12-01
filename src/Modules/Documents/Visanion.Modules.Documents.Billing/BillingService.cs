@@ -14,7 +14,12 @@ public sealed class BillingService(ISender sender) : IBillingService
         var allowance = await sender.Send(new GetDocumentAllowanceQuery(userId), cancellationToken);
 
         return allowance.IsSuccess
-            ? new DocumentAllowance(allowance.Data.HasPaidPlan, allowance.Data.UploadsPerDay, allowance.Data.ChecksPerDay)
+            ? new DocumentAllowance(
+                allowance.Data.HasPaidPlan,
+                allowance.Data.UploadsPerDay,
+                allowance.Data.ChecksPerDay,
+                allowance.Data.TrialUploads,
+                allowance.Data.TrialChecks)
             : Result.Failure<DocumentAllowance>(allowance.Error);
     }
 }

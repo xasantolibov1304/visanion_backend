@@ -11,12 +11,14 @@ using Visanion.Modules.Documents.Application.Abstractions.Users;
 using Visanion.Modules.Documents.Application.DocumentChecks.Prompts;
 using Visanion.Modules.Documents.Domain.DocumentChecks;
 using Visanion.Modules.Documents.Domain.Documents;
+using Visanion.Modules.Documents.Domain.DocumentUsages;
 
 public sealed record RunDocumentCheckCommand(Guid DocumentCheckId) : ICommand;
 
 internal sealed class RunDocumentCheckCommandHandler(
     IUnitOfWork unitOfWork,
     IDocumentCheckRepository repository,
+    IDocumentUsageRepository usages,
     IUsersService usersService,
     CheckRequestBuilder requestBuilder,
     ILanguageModel languageModel,
@@ -86,6 +88,8 @@ internal sealed class RunDocumentCheckCommandHandler(
     {
         check.RecordFailedAttempt(error.Code, options.Value.MaxAttempts, dateTimeProvider.UtcNow);
 
+        await ReturnCheckIfFailedAsync(check, cancellationToken);
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return check.IsPending ? Result.Failure(error) : Result.Success();
@@ -95,8 +99,22 @@ internal sealed class RunDocumentCheckCommandHandler(
     {
         check.Fail(error.Code, dateTimeProvider.UtcNow);
 
+        await ReturnCheckIfFailedAsync(check, cancellationToken);
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
+    }
+
+    private async Task ReturnCheckIfFailedAsync(DocumentCheck check, CancellationToken cancellationToken)
+    {
+        if (check.Status != DocumentCheckStatus.Failed)
+        {
+            return;
+        }
+
+        var usage = await usages.GetAsync(check.UserId, cancellationToken);
+
+        usage?.ReturnCheck(dateTimeProvider.UtcNow);
     }
 }

@@ -22,6 +22,7 @@ public class AnalyzeDocumentCommandHandlerTests
         """;
 
     private readonly FakeDocumentRepository _documents = new();
+    private readonly FakeDocumentUsageRepository _usages = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeUsersService _users = new();
     private readonly FakeCatalogService _catalog = new();
@@ -149,12 +150,36 @@ public class AnalyzeDocumentCommandHandlerTests
         Assert.Empty(_model.Requests);
     }
 
+    [Fact]
+    public async Task Handle_WhenTheDocumentFails_GivesTheUploadBack()
+    {
+        var usage = _usages.Add(_document.UserId, uploadsUsed: 1);
+        _storage.Files.Clear();
+
+        await Handle();
+
+        Assert.Equal(0, usage.UploadsUsed);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheModelIsUnavailableButRetriesRemain_KeepsTheUploadCounted()
+    {
+        var usage = _usages.Add(_document.UserId, uploadsUsed: 1);
+        IReadOnlyList<ModelChunk> failure = [ModelChunk.Failed(AiErrors.ProviderUnavailable)];
+        _model.Enqueue(failure);
+
+        await Handle();
+
+        Assert.Equal(1, usage.UploadsUsed);
+    }
+
     private string Field(DocumentField field) => _document.Fields.Single(extracted => extracted.Field == field).Value;
 
     private Task<Result> Handle() =>
         new AnalyzeDocumentCommandHandler(
             _unitOfWork,
             _documents,
+            _usages,
             _users,
             new ExtractionRequestBuilder(_catalog, _storage, TestData.Options()),
             _model,

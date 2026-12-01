@@ -21,6 +21,7 @@ public class RunDocumentCheckCommandHandlerTests
 
     private readonly FakeDocumentRepository _documents = new();
     private readonly FakeDocumentCheckRepository _checks = new();
+    private readonly FakeDocumentUsageRepository _usages = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeUsersService _users = new();
     private readonly FakeCatalogService _catalog = new();
@@ -140,6 +141,19 @@ public class RunDocumentCheckCommandHandlerTests
         Assert.Single(_model.Requests);
     }
 
+    [Fact]
+    public async Task Handle_WhenTheCheckFails_GivesTheCheckBack()
+    {
+        var usage = _usages.Add(_userId, checksUsed: 1);
+        var passport = _documents.AddReady(_userId, DocumentKind.Passport);
+        var check = Request(passport);
+        _documents.Remove(passport);
+
+        await Handle(check);
+
+        Assert.Equal(0, usage.ChecksUsed);
+    }
+
     private DocumentCheck Request(params Document[] documents)
     {
         var check = DocumentCheck.Request(_userId, "US", "F-1", "uz", documents.Select(document => document.Id), _clock.UtcNow);
@@ -151,6 +165,7 @@ public class RunDocumentCheckCommandHandlerTests
         new RunDocumentCheckCommandHandler(
             _unitOfWork,
             _checks,
+            _usages,
             _users,
             new CheckRequestBuilder(_catalog, _documents, TestData.Options()),
             _model,

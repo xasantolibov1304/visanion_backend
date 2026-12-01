@@ -1,18 +1,17 @@
 namespace Visanion.Modules.Billing.Application.Allowances.GetDocumentAllowance;
 
 using Dapper;
-using Microsoft.Extensions.Options;
 using Visanion.Common.Application.Clock;
 using Visanion.Common.Application.Data;
 using Visanion.Common.Application.Messaging;
 using Visanion.Common.Domain;
+using Visanion.Modules.Billing.Application.UsageLimits;
 
 public sealed record GetDocumentAllowanceQuery(Guid UserId) : IQuery<DocumentAllowanceResponse>;
 
 internal sealed class GetDocumentAllowanceQueryHandler(
     IDbConnectionFactory dbConnectionFactory,
-    IDateTimeProvider dateTimeProvider,
-    IOptions<BillingOptions> options) : IQueryHandler<GetDocumentAllowanceQuery, DocumentAllowanceResponse>
+    IDateTimeProvider dateTimeProvider) : IQueryHandler<GetDocumentAllowanceQuery, DocumentAllowanceResponse>
 {
     private const string Sql =
         """
@@ -35,9 +34,13 @@ internal sealed class GetDocumentAllowanceQueryHandler(
                 new { request.UserId, Now = dateTimeProvider.UtcNow },
                 cancellationToken: cancellationToken));
 
+        var limits = await UsageLimitReader.ReadAsync(connection, cancellationToken);
+
         return new DocumentAllowanceResponse(
             hasPaidPlan,
-            options.Value.DocumentUploadsPerDay,
-            options.Value.DocumentChecksPerDay);
+            limits.DocumentUploadsPerDay,
+            limits.DocumentChecksPerDay,
+            limits.TrialDocumentUploads,
+            limits.TrialDocumentChecks);
     }
 }

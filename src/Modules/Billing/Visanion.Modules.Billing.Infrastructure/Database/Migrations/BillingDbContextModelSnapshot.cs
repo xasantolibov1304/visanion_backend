@@ -312,6 +312,54 @@ namespace Visanion.Modules.Billing.Infrastructure.Database.Migrations
                     b.ToTable("packages", "billing");
                 });
 
+            modelBuilder.Entity("Visanion.Modules.Billing.Domain.UsageLimits.UsageLimit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("DocumentChecksPerDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("document_checks_per_day");
+
+                    b.Property<int>("DocumentUploadsPerDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("document_uploads_per_day");
+
+                    b.Property<int>("TrialDocumentChecks")
+                        .HasColumnType("integer")
+                        .HasColumnName("trial_document_checks");
+
+                    b.Property<int>("TrialDocumentUploads")
+                        .HasColumnType("integer")
+                        .HasColumnName("trial_document_uploads");
+
+                    b.Property<int>("TrialInterviews")
+                        .HasColumnType("integer")
+                        .HasColumnName("trial_interviews");
+
+                    b.Property<DateTime>("UpdatedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_on_utc");
+
+                    b.HasKey("Id")
+                        .HasName("pk_usage_limits");
+
+                    b.ToTable("usage_limits", "billing");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("6f1c2a4e-9b3d-4c57-8e21-0a5d7b9c3e14"),
+                            DocumentChecksPerDay = 3,
+                            DocumentUploadsPerDay = 10,
+                            TrialDocumentChecks = 1,
+                            TrialDocumentUploads = 1,
+                            TrialInterviews = 1,
+                            UpdatedOnUtc = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
+
             modelBuilder.Entity("Visanion.Modules.Billing.Domain.Entitlements.Entitlement", b =>
                 {
                     b.HasOne("Visanion.Modules.Billing.Domain.Packages.Package", null)

@@ -5,9 +5,11 @@ using Visanion.Common.Infrastructure.Outbox;
 using Visanion.Modules.Documents.Application.Abstractions.Data;
 using Visanion.Modules.Documents.Domain.DocumentChecks;
 using Visanion.Modules.Documents.Domain.Documents;
+using Visanion.Modules.Documents.Domain.DocumentUsages;
 using Visanion.Modules.Documents.Infrastructure.DocumentChecks;
 using Visanion.Modules.Documents.Infrastructure.DocumentFindings;
 using Visanion.Modules.Documents.Infrastructure.Documents;
+using Visanion.Modules.Documents.Infrastructure.DocumentUsages;
 using Visanion.Modules.Documents.Infrastructure.ExtractedFields;
 
 public sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> options)
@@ -17,6 +19,8 @@ public sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> opti
 
     internal DbSet<DocumentCheck> DocumentChecks { get; set; }
 
+    internal DbSet<DocumentUsage> DocumentUsages { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schemas.Documents);
@@ -25,6 +29,7 @@ public sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> opti
         modelBuilder.ApplyConfiguration(new ExtractedFieldConfiguration());
         modelBuilder.ApplyConfiguration(new DocumentCheckConfiguration());
         modelBuilder.ApplyConfiguration(new DocumentFindingConfiguration());
+        modelBuilder.ApplyConfiguration(new DocumentUsageConfiguration());
         modelBuilder.ApplyOutbox();
     }
 }

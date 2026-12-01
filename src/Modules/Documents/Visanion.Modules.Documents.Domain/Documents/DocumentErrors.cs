@@ -22,6 +22,12 @@ public static class DocumentErrors
         uz: "Hujjatlarni tekshirish pullik paketlarga kiradi. Hujjat yuklash uchun paket tanlang.",
         ru: "Проверка документов входит в платные пакеты. Выберите пакет, чтобы загружать документы.");
 
+    public static readonly Error FreeUploadUsed = Error.Forbidden(
+        "Document.FreeUploadUsed",
+        en: "You have used your free document upload. Choose a package to upload more documents.",
+        uz: "Tekin hujjat yuklash imkoniyatidan foydalanib bo'ldingiz. Ko'proq hujjat yuklash uchun paket tanlang.",
+        ru: "Вы уже использовали бесплатную загрузку документа. Выберите пакет, чтобы загружать больше документов.");
+
     public static readonly Error DailyLimitReached = Error.Conflict(
         "Document.DailyLimitReached",
         en: "You have uploaded as many documents as you can today. You can upload more tomorrow.",

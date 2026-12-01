@@ -13,6 +13,7 @@ public class RequestDocumentCheckCommandHandlerTests
 {
     private readonly FakeDocumentRepository _documents = new();
     private readonly FakeDocumentCheckRepository _checks = new();
+    private readonly FakeDocumentUsageRepository _usages = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeCurrentUser _currentUser = new();
     private readonly FakeUsersService _users = new();
@@ -58,10 +59,36 @@ public class RequestDocumentCheckCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WithoutAPaidPlan_ReportsPaidPlanRequired()
+    public async Task Handle_WithoutAPaidPlan_AllowsTheFreeCheck()
     {
         _documents.AddReady(_currentUser.UserId, DocumentKind.Passport);
-        _billing.Allowance = new DocumentAllowance(false, 2, 1);
+        _billing.Allowance = new DocumentAllowance(false, 2, 1, 1, 1);
+
+        var result = await Handle();
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, _usages.Of(_currentUser.UserId)!.ChecksUsed);
+    }
+
+    [Fact]
+    public async Task Handle_WithoutAPaidPlan_WhenTheFreeCheckIsUsed_ReportsFreeCheckUsed()
+    {
+        _documents.AddReady(_currentUser.UserId, DocumentKind.Passport);
+        _billing.Allowance = new DocumentAllowance(false, 2, 1, 1, 1);
+        _usages.Add(_currentUser.UserId, checksUsed: 1);
+
+        var result = await Handle();
+
+        Assert.Equal(DocumentCheckErrors.FreeCheckUsed, result.Error);
+        Assert.Empty(_checks.Checks);
+        Assert.Equal(0, _unitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public async Task Handle_WithoutAPaidPlanOrFreeChecks_ReportsPaidPlanRequired()
+    {
+        _documents.AddReady(_currentUser.UserId, DocumentKind.Passport);
+        _billing.Allowance = new DocumentAllowance(false, 2, 1, 0, 0);
 
         var result = await Handle();
 
@@ -110,6 +137,7 @@ public class RequestDocumentCheckCommandHandlerTests
             _unitOfWork,
             _checks,
             _documents,
+            _usages,
             _currentUser,
             _users,
             _billing,

@@ -4,6 +4,7 @@ using Dapper;
 using Visanion.Common.Application.Data;
 using Visanion.Common.Application.Localization;
 using Visanion.Modules.Billing.Application.Allowances;
+using Visanion.Modules.Billing.Application.UsageLimits;
 
 internal static class BillingSummaryReader
 {
@@ -49,7 +50,9 @@ internal static class BillingSummaryReader
                 new { request.UserId, Now = request.UtcNow, request.Locale, DefaultLocale = Locales.Default },
                 cancellationToken: cancellationToken));
 
-        return new BillingSummaryResponse(allowance.ToResponse(request.TrialInterviews), entitlements.AsList());
+        var limits = await UsageLimitReader.ReadAsync(connection, cancellationToken);
+
+        return new BillingSummaryResponse(allowance.ToResponse(limits.TrialInterviews), entitlements.AsList());
     }
 }
 
@@ -57,5 +60,4 @@ internal sealed record BillingSummaryRequest(
     Guid UserId,
     string Locale,
     DateTime UtcNow,
-    DateTime StartOfTodayUtc,
-    int TrialInterviews);
+    DateTime StartOfTodayUtc);

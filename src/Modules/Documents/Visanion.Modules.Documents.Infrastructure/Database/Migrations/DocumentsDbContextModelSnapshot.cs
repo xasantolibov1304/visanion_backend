@@ -189,6 +189,36 @@ namespace Visanion.Modules.Documents.Infrastructure.Database.Migrations
                     b.ToTable("document_findings", "documents");
                 });
 
+            modelBuilder.Entity("Visanion.Modules.Documents.Domain.DocumentUsages.DocumentUsage", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("ChecksUsed")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("checks_used");
+
+                    b.Property<DateTime>("CreatedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_on_utc");
+
+                    b.Property<DateTime>("UpdatedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_on_utc");
+
+                    b.Property<int>("UploadsUsed")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("uploads_used");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_document_usages");
+
+                    b.ToTable("document_usages", "documents");
+                });
+
             modelBuilder.Entity("Visanion.Modules.Documents.Domain.Documents.Document", b =>
                 {
                     b.Property<Guid>("Id")

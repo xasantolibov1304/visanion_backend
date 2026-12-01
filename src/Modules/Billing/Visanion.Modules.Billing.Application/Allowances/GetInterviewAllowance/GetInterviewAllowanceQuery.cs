@@ -1,18 +1,17 @@
 namespace Visanion.Modules.Billing.Application.Allowances.GetInterviewAllowance;
 
-using Microsoft.Extensions.Options;
 using Visanion.Common.Application.Clock;
 using Visanion.Common.Application.Data;
 using Visanion.Common.Application.Messaging;
 using Visanion.Common.Domain;
+using Visanion.Modules.Billing.Application.UsageLimits;
 
 public sealed record GetInterviewAllowanceQuery(Guid UserId) : IQuery<InterviewAllowanceResponse>;
 
 internal sealed class GetInterviewAllowanceQueryHandler(
     IDbConnectionFactory dbConnectionFactory,
     IDateTimeProvider dateTimeProvider,
-    ITimeZoneContext timeZoneContext,
-    IOptions<BillingOptions> options) : IQueryHandler<GetInterviewAllowanceQuery, InterviewAllowanceResponse>
+    ITimeZoneContext timeZoneContext) : IQueryHandler<GetInterviewAllowanceQuery, InterviewAllowanceResponse>
 {
     public async Task<Result<InterviewAllowanceResponse>> Handle(
         GetInterviewAllowanceQuery request,
@@ -27,6 +26,8 @@ internal sealed class GetInterviewAllowanceQueryHandler(
             timeZoneContext.StartOfTodayUtc(),
             cancellationToken);
 
-        return allowance.ToResponse(options.Value.TrialInterviews);
+        var limits = await UsageLimitReader.ReadAsync(connection, cancellationToken);
+
+        return allowance.ToResponse(limits.TrialInterviews);
     }
 }

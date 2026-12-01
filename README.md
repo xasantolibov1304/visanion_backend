@@ -306,7 +306,14 @@ There is no payment provider yet: an admin grants packages by hand.
   Kind and code never change.
 - Granting copies the package terms into an entitlement on the user's billing account
   (`billing_accounts` keyed by the user id, `entitlements`), so later package edits do not change what was granted.
-- Every user gets `Billing:TrialInterviews` free interviews (1 by default), counted on the billing account.
+- Every user gets a few free things once: interviews (counted on the billing account), document uploads and
+  document checks (counted by Documents). The numbers, and the daily document limits of paying users, live in the
+  single row of `billing.usage_limits` (seeded with 1 free interview, 1 free upload, 1 free check, 10 uploads and
+  3 checks a day). Admins read and change them with `GET|PUT admin/billing/limits`
+  (`trialInterviews`, `trialDocumentUploads`, `trialDocumentChecks`, `documentUploadsPerDay`,
+  `documentChecksPerDay`; 0 turns one off). A change applies at once and to existing users too, because each
+  user's use is counted and compared with the current number: raising free interviews from 1 to 2 gives everyone
+  who used their one interview a second.
 - Billing consumes `InterviewFinishedIntegrationEvent`. An interview with no answer is free. Otherwise
   `ConsumeInterviewCreditCommand` writes one `interview_charges` row per interview (unique, so a second delivery
   does nothing) and takes, in this order: an active time pass, the trial, then the credits that expire first. With
@@ -322,11 +329,12 @@ There is no payment provider yet: an admin grants packages by hand.
 Endpoints: `GET billing/packages?locale=` (public, rate limited), `GET billing/me?locale=`, and for admins
 `GET|POST admin/billing/packages`, `PUT admin/billing/packages/{id}`,
 `POST admin/billing/users/{userId}/entitlements` (`packageId`), `GET admin/billing/users/{userId}` and
-`GET admin/billing/ai-usage?from=&to=` (per day, purpose and model, UTC days, up to 366 days).
+`GET admin/billing/ai-usage?from=&to=` (per day, purpose and model, UTC days, up to 366 days),
+`GET|PUT admin/billing/limits`.
 
-- Billing answers the Documents module's `GetDocumentAllowanceQuery`: documents are for paying users only (an
-  entitlement that has not expired, credits or pass, bought or granted), with `Billing:DocumentUploadsPerDay` uploads
-  and `Billing:DocumentChecksPerDay` checks per local day. Billing also consumes the Documents module's own
+- Billing answers the Documents module's `GetDocumentAllowanceQuery`: whether the user pays (an entitlement that
+  has not expired, credits or pass, bought or granted), the daily upload and check limits for paying users and the
+  free uploads and checks for the others. Billing also consumes the Documents module's own
   `AiUsageRecordedIntegrationEvent` (source module `Documents`).
 
 Not built yet: payments (Click, Payme) and recurring subscriptions.
@@ -334,8 +342,11 @@ Not built yet: payments (Click, Payme) and recurring subscriptions.
 ## Documents module
 
 Schema `documents`. Owns the files users upload, the fields the AI reads from them, and document checks. Every
-endpoint needs a signed-in user with AI-processing consent (`Document.ConsentMissing`) and a paid package
-(`Document.PaidPlanRequired`); Billing sets the daily limits.
+endpoint needs a signed-in user with AI-processing consent (`Document.ConsentMissing`). A paying user has daily
+limits; a user without a package gets Billing's free uploads and checks (`Document.FreeUploadUsed`,
+`DocumentCheck.FreeCheckUsed`, or `Document.PaidPlanRequired` when the admin set them to 0). Every upload and check
+is counted for life in `documents.document_usages`, so deleting a document does not give a free upload back; an
+upload or check whose analysis finally fails is given back.
 
 Documents belong to a visa (`countryCode`, `visaTypeCode`) because the prompts are per visa type. The kind is one of
 `Passport`, `AdmissionLetter` (I-20, CAS, CoE...), `FinancialStatement`, `EmploymentLetter`, `PropertyDocument`,
@@ -363,8 +374,9 @@ Documents belong to a visa (`countryCode`, `visaTypeCode`) because the prompts a
    (`severity` `Info`, `Warning`, `Critical`, `title`, `detail`). `GET documents/checks/{id}` and
    `GET documents/checks` read them.
 
-`GET documents/allowance` tells the client whether the user has consent and a paid plan and how many uploads and
-checks are left today.
+`GET documents/allowance` tells the client whether the user has consent and a paid plan, how many uploads and
+checks a paying user has left today (`uploadsLeftToday`, `checksLeftToday`) and how many free ones a user without
+a package has left (`freeUploadsLeft`, `freeChecksLeft`).
 
 Prompts. The `DocumentExtraction` prompt gets `{{country}}`, `{{visa_type}}`, `{{document_kind}}` and `{{fields}}`
 (the allowed field names); the user message is `<document kind="..." />` with the file attached. The

@@ -12,6 +12,7 @@ using Visanion.Modules.Documents.Application.Abstractions.Data;
 using Visanion.Modules.Documents.Application.Abstractions.Events;
 using Visanion.Modules.Documents.Application.Abstractions.Users;
 using Visanion.Modules.Documents.Domain.Documents;
+using Visanion.Modules.Documents.Domain.DocumentUsages;
 
 public sealed record UploadDocumentCommand(
     string CountryCode,
@@ -24,6 +25,7 @@ public sealed record UploadDocumentCommand(
 internal sealed class UploadDocumentCommandHandler(
     IUnitOfWork unitOfWork,
     IDocumentRepository repository,
+    IDocumentUsageRepository usages,
     ICurrentUser currentUser,
     IUsersService usersService,
     IBillingService billingService,
@@ -37,8 +39,9 @@ internal sealed class UploadDocumentCommandHandler(
     public async Task<Result<Guid>> Handle(UploadDocumentCommand request, CancellationToken cancellationToken)
     {
         var userId = currentUser.UserId;
+        var usage = await usages.GetAsync(userId, cancellationToken);
 
-        var allowed = await EnsureAllowedAsync(userId, cancellationToken);
+        var allowed = await EnsureAllowedAsync(userId, usage, cancellationToken);
         if (allowed.IsFailure)
         {
             return Result.Failure<Guid>(allowed.Error);
@@ -72,6 +75,14 @@ internal sealed class UploadDocumentCommandHandler(
 
         repository.Insert(document);
 
+        if (usage is null)
+        {
+            usage = DocumentUsage.Start(userId, utcNow);
+            usages.Insert(usage);
+        }
+
+        usage.RecordUpload(utcNow);
+
         eventOutbox.Add(DocumentIntegrationEvents.Uploaded(document, utcNow));
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -79,7 +90,7 @@ internal sealed class UploadDocumentCommandHandler(
         return document.Id;
     }
 
-    private async Task<Result> EnsureAllowedAsync(Guid userId, CancellationToken cancellationToken)
+    private async Task<Result> EnsureAllowedAsync(Guid userId, DocumentUsage? usage, CancellationToken cancellationToken)
     {
         if (!await usersService.HasAiProcessingConsentAsync(userId, cancellationToken))
         {
@@ -94,7 +105,7 @@ internal sealed class UploadDocumentCommandHandler(
 
         if (!allowance.Data.HasPaidPlan)
         {
-            return Result.Failure(DocumentErrors.PaidPlanRequired);
+            return FreeUploadAllowed(usage, allowance.Data.TrialUploads);
         }
 
         var uploadedToday = await repository.CountUploadedSinceAsync(userId, timeZoneContext.StartOfTodayUtc(), cancellationToken);
@@ -102,5 +113,17 @@ internal sealed class UploadDocumentCommandHandler(
         return uploadedToday >= allowance.Data.UploadsPerDay
             ? Result.Failure(DocumentErrors.DailyLimitReached)
             : Result.Success();
+    }
+
+    private static Result FreeUploadAllowed(DocumentUsage? usage, int trialUploads)
+    {
+        if (trialUploads == 0)
+        {
+            return Result.Failure(DocumentErrors.PaidPlanRequired);
+        }
+
+        return (usage?.UploadsUsed ?? 0) < trialUploads
+            ? Result.Success()
+            : Result.Failure(DocumentErrors.FreeUploadUsed);
     }
 }

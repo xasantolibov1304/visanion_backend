@@ -10,6 +10,7 @@ using Visanion.Modules.Documents.IntegrationEvents;
 public class UploadDocumentCommandHandlerTests
 {
     private readonly FakeDocumentRepository _documents = new();
+    private readonly FakeDocumentUsageRepository _usages = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeCurrentUser _currentUser = new();
     private readonly FakeUsersService _users = new();
@@ -63,9 +64,52 @@ public class UploadDocumentCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WithoutAPaidPlan_ReportsPaidPlanRequired()
+    public async Task Handle_CountsTheUploadForTheUser()
     {
-        _billing.Allowance = new DocumentAllowance(false, 2, 1);
+        await Handle(Command());
+
+        Assert.Equal(1, _usages.Of(_currentUser.UserId)!.UploadsUsed);
+    }
+
+    [Fact]
+    public async Task Handle_WithoutAPaidPlan_AllowsTheFreeUpload()
+    {
+        _billing.Allowance = new DocumentAllowance(false, 2, 1, 1, 1);
+
+        var result = await Handle(Command());
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, _usages.Of(_currentUser.UserId)!.UploadsUsed);
+    }
+
+    [Fact]
+    public async Task Handle_WithoutAPaidPlan_WhenTheFreeUploadIsUsed_ReportsFreeUploadUsed()
+    {
+        _billing.Allowance = new DocumentAllowance(false, 2, 1, 1, 1);
+        _usages.Add(_currentUser.UserId, uploadsUsed: 1);
+
+        var result = await Handle(Command());
+
+        Assert.Equal(DocumentErrors.FreeUploadUsed, result.Error);
+        AssertNothingStored();
+    }
+
+    [Fact]
+    public async Task Handle_WithoutAPaidPlan_WhenTheFreeUploadWasDeleted_StillReportsItUsed()
+    {
+        _billing.Allowance = new DocumentAllowance(false, 2, 1, 1, 1);
+        await Handle(Command());
+        _documents.Remove(Assert.Single(_documents.Documents));
+
+        var result = await Handle(Command());
+
+        Assert.Equal(DocumentErrors.FreeUploadUsed, result.Error);
+    }
+
+    [Fact]
+    public async Task Handle_WithoutAPaidPlanOrFreeUploads_ReportsPaidPlanRequired()
+    {
+        _billing.Allowance = new DocumentAllowance(false, 2, 1, 0, 0);
 
         var result = await Handle(Command());
 
@@ -122,6 +166,7 @@ public class UploadDocumentCommandHandlerTests
         new UploadDocumentCommandHandler(
             _unitOfWork,
             _documents,
+            _usages,
             _currentUser,
             _users,
             _billing,

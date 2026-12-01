@@ -34,7 +34,15 @@ internal sealed class GetMyDocumentAllowanceQueryHandler(
                 FROM documents.document_checks c
                 WHERE c.user_id = @UserId
                   AND c.requested_on_utc >= @StartOfTodayUtc
-                  AND c.status <> @FailedCheck) AS {nameof(UsageRow.ChecksToday)}
+                  AND c.status <> @FailedCheck) AS {nameof(UsageRow.ChecksToday)},
+            COALESCE((
+                SELECT u.uploads_used
+                FROM documents.document_usages u
+                WHERE u.user_id = @UserId), 0) AS {nameof(UsageRow.UploadsUsed)},
+            COALESCE((
+                SELECT u.checks_used
+                FROM documents.document_usages u
+                WHERE u.user_id = @UserId), 0) AS {nameof(UsageRow.ChecksUsed)}
         """;
 
     public async Task<Result<MyDocumentAllowanceResponse>> Handle(
@@ -70,13 +78,19 @@ internal sealed class GetMyDocumentAllowanceQueryHandler(
         return new MyDocumentAllowanceResponse(
             hasConsent,
             paid,
-            paid ? Math.Max(allowance.Data.UploadsPerDay - (int)usage.UploadsToday, 0) : 0,
-            paid ? Math.Max(allowance.Data.ChecksPerDay - (int)usage.ChecksToday, 0) : 0);
+            paid ? Left(allowance.Data.UploadsPerDay, usage.UploadsToday) : 0,
+            paid ? Left(allowance.Data.ChecksPerDay, usage.ChecksToday) : 0,
+            paid ? 0 : Left(allowance.Data.TrialUploads, usage.UploadsUsed),
+            paid ? 0 : Left(allowance.Data.TrialChecks, usage.ChecksUsed));
     }
+
+    private static int Left(int limit, long used) => (int)Math.Max(limit - used, 0);
 
     private sealed class UsageRow
     {
         public long UploadsToday { get; init; }
         public long ChecksToday { get; init; }
+        public long UploadsUsed { get; init; }
+        public long ChecksUsed { get; init; }
     }
 }

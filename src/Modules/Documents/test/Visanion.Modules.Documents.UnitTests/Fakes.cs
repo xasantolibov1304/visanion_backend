@@ -19,6 +19,7 @@ using Visanion.Modules.Documents.Application.Abstractions.Events;
 using Visanion.Modules.Documents.Application.Abstractions.Users;
 using Visanion.Modules.Documents.Domain.DocumentChecks;
 using Visanion.Modules.Documents.Domain.Documents;
+using Visanion.Modules.Documents.Domain.DocumentUsages;
 using Visanion.Modules.Documents.Domain.ExtractedFields;
 
 internal static class TestData
@@ -235,10 +236,39 @@ internal sealed class FakeCatalogService : ICatalogService
 
 internal sealed class FakeBillingService : IBillingService
 {
-    public DocumentAllowance Allowance { get; set; } = new(true, 2, 1);
+    public DocumentAllowance Allowance { get; set; } = new(true, 2, 1, 1, 1);
 
     public Task<Result<DocumentAllowance>> GetDocumentAllowanceAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Result.Success(Allowance));
+}
+
+internal sealed class FakeDocumentUsageRepository : IDocumentUsageRepository
+{
+    private readonly Dictionary<Guid, DocumentUsage> _usages = [];
+
+    public IReadOnlyCollection<DocumentUsage> Usages => _usages.Values;
+
+    public DocumentUsage Add(Guid userId, int uploadsUsed = 0, int checksUsed = 0)
+    {
+        var usage = DocumentUsage.Start(userId, TestData.UploadedOnUtc);
+        usage.UploadsUsed = uploadsUsed;
+        usage.ChecksUsed = checksUsed;
+        _usages[userId] = usage;
+        return usage;
+    }
+
+    public DocumentUsage? Of(Guid userId) => _usages.GetValueOrDefault(userId);
+
+    public Task<DocumentUsage?> GetAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_usages.GetValueOrDefault(userId));
+
+    public void Insert(DocumentUsage usage) => _usages[usage.UserId] = usage;
+
+    public Task RemoveForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        _usages.Remove(userId);
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakeFileStorage : IFileStorage

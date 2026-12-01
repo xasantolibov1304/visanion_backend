@@ -22,6 +22,12 @@ public static class DocumentCheckErrors
         uz: "Hujjatlaringiz tekshirilmoqda. Tekshiruv tayyor bo'lishini kuting.",
         ru: "Ваши документы проверяются. Дождитесь готовности проверки.");
 
+    public static readonly Error FreeCheckUsed = Error.Forbidden(
+        "DocumentCheck.FreeCheckUsed",
+        en: "You have used your free document check. Choose a package to run more checks.",
+        uz: "Tekin hujjat tekshiruvidan foydalanib bo'ldingiz. Yana tekshirish uchun paket tanlang.",
+        ru: "Вы уже использовали бесплатную проверку документов. Выберите пакет, чтобы проверять документы дальше.");
+
     public static readonly Error DailyLimitReached = Error.Conflict(
         "DocumentCheck.DailyLimitReached",
         en: "You have run as many document checks as you can today. You can run another one tomorrow.",

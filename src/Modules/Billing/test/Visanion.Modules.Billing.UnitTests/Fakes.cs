@@ -9,6 +9,7 @@ using Visanion.Modules.Billing.Domain.AiUsageRecords;
 using Visanion.Modules.Billing.Domain.BillingAccounts;
 using Visanion.Modules.Billing.Domain.InterviewCharges;
 using Visanion.Modules.Billing.Domain.Packages;
+using Visanion.Modules.Billing.Domain.UsageLimits;
 
 internal static class TestData
 {
@@ -16,10 +17,9 @@ internal static class TestData
 
     public static readonly Dictionary<string, string> Names = new() { ["en"] = "Starter", ["uz"] = "Boshlang'ich" };
 
-    public static IOptions<BillingOptions> Options(int trialInterviews = 1) =>
+    public static IOptions<BillingOptions> Options() =>
         Microsoft.Extensions.Options.Options.Create(new BillingOptions
         {
-            TrialInterviews = trialInterviews,
             ModelPrices = new Dictionary<string, ModelPrice>
             {
                 ["claude-haiku"] = new() { InputPerMillion = 1m, OutputPerMillion = 5m, CacheReadPerMillion = 0.1m, CacheWritePerMillion = 1.25m },
@@ -32,6 +32,22 @@ internal static class TestData
 
     public static Package TimePass(int dailyLimit = 3, int validityDays = 30) =>
         Package.Create("pass-30", PackageKind.TimePass, 9_900_000, "UZS", null, dailyLimit, validityDays, 1, Names, Now);
+}
+
+internal sealed class FakeUsageLimitRepository : IUsageLimitRepository
+{
+    public UsageLimit Current { get; } = new()
+    {
+        Id = UsageLimit.CurrentId,
+        TrialInterviews = 1,
+        TrialDocumentUploads = 1,
+        TrialDocumentChecks = 1,
+        DocumentUploadsPerDay = 10,
+        DocumentChecksPerDay = 3,
+        UpdatedOnUtc = TestData.Now
+    };
+
+    public Task<UsageLimit> GetCurrentAsync(CancellationToken cancellationToken = default) => Task.FromResult(Current);
 }
 
 internal sealed class FakeCurrentUser : ICurrentUser

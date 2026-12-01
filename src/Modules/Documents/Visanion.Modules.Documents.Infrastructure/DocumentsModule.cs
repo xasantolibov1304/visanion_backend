@@ -21,11 +21,13 @@ using Visanion.Modules.Documents.Billing;
 using Visanion.Modules.Documents.Catalog;
 using Visanion.Modules.Documents.Domain.DocumentChecks;
 using Visanion.Modules.Documents.Domain.Documents;
+using Visanion.Modules.Documents.Domain.DocumentUsages;
 using Visanion.Modules.Documents.Infrastructure.Auditing;
 using Visanion.Modules.Documents.Infrastructure.Authentication;
 using Visanion.Modules.Documents.Infrastructure.Database;
 using Visanion.Modules.Documents.Infrastructure.DocumentChecks;
 using Visanion.Modules.Documents.Infrastructure.Documents;
+using Visanion.Modules.Documents.Infrastructure.DocumentUsages;
 using Visanion.Modules.Documents.Infrastructure.Events;
 using Visanion.Modules.Documents.Infrastructure.Jobs;
 using Visanion.Modules.Documents.Users;
@@ -60,6 +62,7 @@ public static class DocumentsModule
 
         services.AddScoped<IDocumentRepository, DocumentRepository>();
         services.AddScoped<IDocumentCheckRepository, DocumentCheckRepository>();
+        services.AddScoped<IDocumentUsageRepository, DocumentUsageRepository>();
         services.AddScoped<IEventOutbox, EventOutbox>();
         services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<ExtractionRequestBuilder>();

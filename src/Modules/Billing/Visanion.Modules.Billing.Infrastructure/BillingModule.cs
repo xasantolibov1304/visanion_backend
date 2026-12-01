@@ -14,12 +14,14 @@ using Visanion.Modules.Billing.Domain.AiUsageRecords;
 using Visanion.Modules.Billing.Domain.BillingAccounts;
 using Visanion.Modules.Billing.Domain.InterviewCharges;
 using Visanion.Modules.Billing.Domain.Packages;
+using Visanion.Modules.Billing.Domain.UsageLimits;
 using Visanion.Modules.Billing.Infrastructure.AiUsageRecords;
 using Visanion.Modules.Billing.Infrastructure.Authentication;
 using Visanion.Modules.Billing.Infrastructure.BillingAccounts;
 using Visanion.Modules.Billing.Infrastructure.Database;
 using Visanion.Modules.Billing.Infrastructure.InterviewCharges;
 using Visanion.Modules.Billing.Infrastructure.Packages;
+using Visanion.Modules.Billing.Infrastructure.UsageLimits;
 using Visanion.Modules.Billing.Users;
 
 public static class BillingModule
@@ -51,6 +53,7 @@ public static class BillingModule
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<BillingDbContext>());
 
         services.AddScoped<IPackageRepository, PackageRepository>();
+        services.AddScoped<IUsageLimitRepository, UsageLimitRepository>();
         services.AddScoped<IBillingAccountRepository, BillingAccountRepository>();
         services.AddScoped<IInterviewChargeRepository, InterviewChargeRepository>();
         services.AddScoped<IAiUsageRecordRepository, AiUsageRecordRepository>();

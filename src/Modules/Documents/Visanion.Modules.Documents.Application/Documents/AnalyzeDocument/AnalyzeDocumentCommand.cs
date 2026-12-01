@@ -10,12 +10,14 @@ using Visanion.Modules.Documents.Application.Abstractions.Events;
 using Visanion.Modules.Documents.Application.Abstractions.Users;
 using Visanion.Modules.Documents.Application.Documents.Prompts;
 using Visanion.Modules.Documents.Domain.Documents;
+using Visanion.Modules.Documents.Domain.DocumentUsages;
 
 public sealed record AnalyzeDocumentCommand(Guid DocumentId) : ICommand;
 
 internal sealed class AnalyzeDocumentCommandHandler(
     IUnitOfWork unitOfWork,
     IDocumentRepository repository,
+    IDocumentUsageRepository usages,
     IUsersService usersService,
     ExtractionRequestBuilder requestBuilder,
     ILanguageModel languageModel,
@@ -93,6 +95,8 @@ internal sealed class AnalyzeDocumentCommandHandler(
     {
         document.RecordFailedAttempt(error.Code, options.Value.MaxAttempts, dateTimeProvider.UtcNow);
 
+        await ReturnUploadIfFailedAsync(document, cancellationToken);
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return document.IsPending ? Result.Failure(error) : Result.Success();
@@ -102,8 +106,22 @@ internal sealed class AnalyzeDocumentCommandHandler(
     {
         document.Fail(error.Code, dateTimeProvider.UtcNow);
 
+        await ReturnUploadIfFailedAsync(document, cancellationToken);
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
+    }
+
+    private async Task ReturnUploadIfFailedAsync(Document document, CancellationToken cancellationToken)
+    {
+        if (document.Status != DocumentStatus.Failed)
+        {
+            return;
+        }
+
+        var usage = await usages.GetAsync(document.UserId, cancellationToken);
+
+        usage?.ReturnUpload(dateTimeProvider.UtcNow);
     }
 }
