@@ -23,7 +23,7 @@ internal sealed class UpdateVisaType : IEndpoint
             CancellationToken cancellationToken) =>
         {
             var result = await sender.Send(
-                new UpdateVisaTypeCommand(id, request.Names, request.IsActive, request.RequiredDocumentKinds),
+                new UpdateVisaTypeCommand(id, request.Names, request.IsActive, request.RequiredDocumentTypes),
                 cancellationToken);
 
             return result.ToResponse();

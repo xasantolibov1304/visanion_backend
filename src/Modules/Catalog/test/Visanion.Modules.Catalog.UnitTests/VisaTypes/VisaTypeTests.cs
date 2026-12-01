@@ -7,16 +7,16 @@ public class VisaTypeTests
     private static readonly DateTime UpdatedOnUtc = TestData.CreatedOnUtc.AddDays(1);
 
     [Fact]
-    public void Create_KeepsEachRequiredDocumentKindOnce()
+    public void Create_KeepsEachRequiredDocumentTypeOnce()
     {
         var visaType = VisaType.Create(
             Guid.NewGuid(),
             "F-1",
             TestData.English("Student visa"),
-            [RequiredDocumentKind.Passport, RequiredDocumentKind.AdmissionLetter, RequiredDocumentKind.Passport],
+            ["passport", "i20-form", "passport"],
             TestData.CreatedOnUtc);
 
-        Assert.Equal([RequiredDocumentKind.Passport, RequiredDocumentKind.AdmissionLetter], visaType.RequiredDocumentKinds);
+        Assert.Equal(["passport", "i20-form"], visaType.RequiredDocumentTypes);
     }
 
     [Fact]
@@ -24,7 +24,7 @@ public class VisaTypeTests
     {
         var visaType = VisaType.Create(Guid.NewGuid(), "B1/B2", TestData.English("Visitor visa"), [], TestData.CreatedOnUtc);
 
-        Assert.Empty(visaType.RequiredDocumentKinds);
+        Assert.Empty(visaType.RequiredDocumentTypes);
     }
 
     [Fact]
@@ -34,14 +34,14 @@ public class VisaTypeTests
             Guid.NewGuid(),
             "F-1",
             TestData.English("Student visa"),
-            [RequiredDocumentKind.Passport],
+            ["passport"],
             TestData.CreatedOnUtc);
 
         visaType.RequireDocuments(
-            [RequiredDocumentKind.FinancialStatement, RequiredDocumentKind.EmploymentLetter, RequiredDocumentKind.FinancialStatement],
+            ["financial-documents", "employment-letter", "financial-documents"],
             UpdatedOnUtc);
 
-        Assert.Equal([RequiredDocumentKind.FinancialStatement, RequiredDocumentKind.EmploymentLetter], visaType.RequiredDocumentKinds);
+        Assert.Equal(["financial-documents", "employment-letter"], visaType.RequiredDocumentTypes);
         Assert.Equal(UpdatedOnUtc, visaType.UpdatedOnUtc);
     }
 }

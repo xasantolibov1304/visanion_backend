@@ -1,13 +1,11 @@
 namespace Visanion.Modules.Catalog.Application.VisaTypes.GetVisaType;
 
-using Visanion.Modules.Catalog.Domain.VisaTypes;
-
 public sealed record VisaTypeDetailsResponse(
     Guid Id,
     Guid CountryId,
     string Code,
     bool IsActive,
-    IReadOnlyList<RequiredDocumentKind> RequiredDocumentKinds,
+    IReadOnlyList<string> RequiredDocumentTypes,
     DateTime CreatedOnUtc,
     DateTime UpdatedOnUtc)
 {

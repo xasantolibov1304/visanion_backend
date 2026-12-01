@@ -19,7 +19,7 @@ internal sealed class GetVisaTypeQueryHandler(IDbConnectionFactory dbConnectionF
             v.country_id AS {nameof(VisaTypeRow.CountryId)},
             v.code AS {nameof(VisaTypeRow.Code)},
             v.is_active AS {nameof(VisaTypeRow.IsActive)},
-            v.required_document_kinds AS {nameof(VisaTypeRow.RequiredDocumentKinds)},
+            v.required_document_types AS {nameof(VisaTypeRow.RequiredDocumentTypes)},
             v.created_on_utc AS {nameof(VisaTypeRow.CreatedOnUtc)},
             v.updated_on_utc AS {nameof(VisaTypeRow.UpdatedOnUtc)}
         FROM catalog.visa_types v
@@ -57,7 +57,7 @@ internal sealed class GetVisaTypeQueryHandler(IDbConnectionFactory dbConnectionF
             row.CountryId,
             row.Code,
             row.IsActive,
-            RequiredDocumentKindNames.Parse(row.RequiredDocumentKinds),
+            row.RequiredDocumentTypes,
             row.CreatedOnUtc,
             row.UpdatedOnUtc);
 
@@ -67,7 +67,7 @@ internal sealed class GetVisaTypeQueryHandler(IDbConnectionFactory dbConnectionF
         public Guid CountryId { get; init; }
         public string Code { get; init; } = string.Empty;
         public bool IsActive { get; init; }
-        public string[] RequiredDocumentKinds { get; init; } = [];
+        public string[] RequiredDocumentTypes { get; init; } = [];
         public DateTime CreatedOnUtc { get; init; }
         public DateTime UpdatedOnUtc { get; init; }
     }

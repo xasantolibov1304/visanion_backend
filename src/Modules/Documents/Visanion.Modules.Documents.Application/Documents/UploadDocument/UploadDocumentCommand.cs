@@ -17,7 +17,7 @@ using Visanion.Modules.Documents.Domain.DocumentUsages;
 public sealed record UploadDocumentCommand(
     string CountryCode,
     string VisaTypeCode,
-    DocumentKind Kind,
+    string Kind,
     string FileName,
     byte[] Content,
     string ContentType) : ICommand<Guid>;
@@ -45,6 +45,12 @@ internal sealed class UploadDocumentCommandHandler(
         if (allowed.IsFailure)
         {
             return Result.Failure<Guid>(allowed.Error);
+        }
+
+        var documentType = await catalogService.GetDocumentTypeNameAsync(request.Kind, cancellationToken);
+        if (documentType.IsFailure)
+        {
+            return Result.Failure<Guid>(DocumentErrors.KindUnknown);
         }
 
         var prompt = await catalogService.GetActiveExtractionPromptAsync(

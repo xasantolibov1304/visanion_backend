@@ -2,6 +2,7 @@ namespace Visanion.Modules.Catalog.UnitTests;
 
 using Visanion.Modules.Catalog.Application.Abstractions.Data;
 using Visanion.Modules.Catalog.Domain.Countries;
+using Visanion.Modules.Catalog.Domain.DocumentTypes;
 using Visanion.Modules.Catalog.Domain.PromptVersions;
 using Visanion.Modules.Catalog.Domain.Questions;
 using Visanion.Modules.Catalog.Domain.VisaTypes;
@@ -72,7 +73,45 @@ internal sealed class FakeVisaTypeRepository : IVisaTypeRepository
     public Task<bool> IsCodeTakenAsync(Guid countryId, string code, CancellationToken cancellationToken = default) =>
         Task.FromResult(_visaTypes.Exists(visaType => visaType.CountryId == countryId && visaType.Code == code));
 
+    public Task<bool> AnyRequiresDocumentTypeAsync(string documentTypeCode, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_visaTypes.Exists(visaType => visaType.RequiredDocumentTypes.Contains(documentTypeCode)));
+
     public void Insert(VisaType visaType) => _visaTypes.Add(visaType);
+}
+
+internal sealed class FakeDocumentTypeRepository : IDocumentTypeRepository
+{
+    private readonly List<DocumentType> _documentTypes = [];
+
+    public FakeDocumentTypeRepository(params string[] codes)
+    {
+        foreach (var code in codes)
+        {
+            Add(code);
+        }
+    }
+
+    public IReadOnlyCollection<DocumentType> DocumentTypes => _documentTypes;
+
+    public DocumentType Add(string code)
+    {
+        var documentType = DocumentType.Create(code, DocumentCategory.Main, 0, TestData.English(code), TestData.CreatedOnUtc);
+        _documentTypes.Add(documentType);
+        return documentType;
+    }
+
+    public Task<DocumentType?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_documentTypes.SingleOrDefault(documentType => documentType.Id == id));
+
+    public Task<bool> IsCodeTakenAsync(string code, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_documentTypes.Exists(documentType => documentType.Code == code));
+
+    public Task<bool> AllExistAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken = default) =>
+        Task.FromResult(codes.All(code => _documentTypes.Exists(documentType => documentType.Code == code)));
+
+    public void Insert(DocumentType documentType) => _documentTypes.Add(documentType);
+
+    public void Remove(DocumentType documentType) => _documentTypes.Remove(documentType);
 }
 
 internal sealed class FakeQuestionRepository : IQuestionRepository

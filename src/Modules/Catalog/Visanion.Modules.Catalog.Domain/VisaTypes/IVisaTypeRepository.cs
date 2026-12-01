@@ -8,5 +8,7 @@ public interface IVisaTypeRepository
 
     Task<bool> IsCodeTakenAsync(Guid countryId, string code, CancellationToken cancellationToken = default);
 
+    Task<bool> AnyRequiresDocumentTypeAsync(string documentTypeCode, CancellationToken cancellationToken = default);
+
     void Insert(VisaType visaType);
 }

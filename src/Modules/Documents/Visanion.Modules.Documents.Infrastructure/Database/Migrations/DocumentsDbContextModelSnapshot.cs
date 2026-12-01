@@ -265,8 +265,10 @@ namespace Visanion.Modules.Documents.Infrastructure.Database.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("file_name");
 
-                    b.Property<int>("Kind")
-                        .HasColumnType("integer")
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
                         .HasColumnName("kind");
 
                     b.Property<bool?>("KindMatches")

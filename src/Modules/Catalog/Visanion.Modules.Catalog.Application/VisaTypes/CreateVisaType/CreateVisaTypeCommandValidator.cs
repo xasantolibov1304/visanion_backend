@@ -15,6 +15,6 @@ internal sealed class CreateVisaTypeCommandValidator : AbstractValidator<CreateV
             .MaximumLength(VisaTypeLimits.CodeMaxLength)
             .Matches(VisaTypeLimits.CodePattern).WithError(VisaTypeErrors.CodeInvalid);
         RuleFor(x => x.Names).Translations(VisaTypeLimits.NameMaxLength);
-        RuleFor(x => x.RequiredDocumentKinds).NotNull().RequiredDocumentKinds();
+        RuleFor(x => x.RequiredDocumentTypes).NotNull().RequiredDocumentTypes();
     }
 }

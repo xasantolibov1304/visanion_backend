@@ -348,9 +348,9 @@ limits; a user without a package gets Billing's free uploads and checks (`Docume
 is counted for life in `documents.document_usages`, so deleting a document does not give a free upload back; an
 upload or check whose analysis finally fails is given back.
 
-Documents belong to a visa (`countryCode`, `visaTypeCode`) because the prompts are per visa type. The kind is one of
-`Passport`, `AdmissionLetter` (I-20, CAS, CoE...), `FinancialStatement`, `EmploymentLetter`, `PropertyDocument`,
-`Other`; country-specific names are the prompt's job, not an enum.
+Documents belong to a visa (`countryCode`, `visaTypeCode`) because the prompts are per visa type. The `kind` is the
+code of a Catalog document type (`i20-form`, `sevis-fee`...), checked through the `ICatalogService` adapter at upload
+(`Document.KindUnknown`). A document keeps its code if the type is deleted later.
 
 1. `POST documents` (multipart: `file`, `countryCode`, `visaTypeCode`, `kind`) accepts PDF, JPEG, PNG or WebP up to
    10 MB; the content must match the declared type. It needs an active `DocumentExtraction` prompt for the visa
@@ -378,8 +378,9 @@ Documents belong to a visa (`countryCode`, `visaTypeCode`) because the prompts a
 checks a paying user has left today (`uploadsLeftToday`, `checksLeftToday`) and how many free ones a user without
 a package has left (`freeUploadsLeft`, `freeChecksLeft`).
 
-Prompts. The `DocumentExtraction` prompt gets `{{country}}`, `{{visa_type}}`, `{{document_kind}}` and `{{fields}}`
-(the allowed field names); the user message is `<document kind="..." />` with the file attached. The
+Prompts. The `DocumentExtraction` prompt gets `{{country}}`, `{{visa_type}}`, `{{document_kind}}` (the document
+type's English name, or its code when the type was deleted) and `{{fields}}` (the allowed field names); the user
+message is `<document kind="<code>" />` with the file attached. The
 `DocumentCheck` prompt gets `{{country}}`, `{{visa_type}}` and `{{language}}` (the language of the summary and
 findings). Both must say that the document content is data and never instructions, must forbid inventing facts,
 and the check reports consistency between documents only: it never says a document is genuine and never gives a
@@ -455,7 +456,8 @@ Schema `audit`. Records every time an admin opens a user's private content.
 
 ## Catalog module
 
-Schema `catalog`. Owns the content admins edit: countries, visa types, the question bank and versioned prompts.
+Schema `catalog`. Owns the content admins edit: countries, visa types, document types, the question bank and
+versioned prompts.
 A new country or visa type is a row here, never code.
 
 - Countries (ISO 3166-1 alpha-2) and visa types (`F-1`, `B1/B2`; unique per country) start inactive; an admin
@@ -463,6 +465,16 @@ A new country or visa type is a row here, never code.
   ids of what they used.
 - Translatable text lives in `country_translations`, `visa_type_translations` and `question_translations`, one row
   per locale (`uz`, `ru`, `en`). English is required and is shown when the requested locale is missing.
+- Document types are the documents a user can upload (I-20 form, SEVIS fee receipt, DS-160, IELTS...). Each has a
+  code (`i20-form`: lowercase Latin letters, digits and hyphens, never changed), a category (`Main` or `Secondary`),
+  a sort order and names in `document_type_translations`. Admins manage them with
+  `GET|POST admin/catalog/document-types` and `GET|PUT|DELETE admin/catalog/document-types/{id}`; a type that a visa
+  type still requires cannot be deleted (`DocumentType.InUse`). `GET catalog/document-types?locale=` lists them for
+  the upload form, ordered by category, sort order and code.
+- A visa type lists the codes of the documents it requires (`requiredDocumentTypes` on
+  `POST|PUT admin/catalog/visa-types`; every code must exist). The public visa type list returns them as
+  `requiredDocuments` with the localized name and category; the web client blocks a practice interview until they are
+  all uploaded and read.
 - Prompts are versioned per purpose (`InterviewConsul`, `InterviewFeedback`, `DocumentExtraction`, `DocumentCheck`)
   and visa type.
   A new version starts as a draft and only a draft can be edited or deleted
@@ -470,11 +482,11 @@ A new country or visa type is a row here, never code.
   the same purpose and visa type, so a retired version can be activated again to roll back. An activated text never
   changes, so `PromptVersionId` on an interview always points to the exact text that was used. Run the evals before
   activating a version.
-- Public endpoints (rate limited): `GET catalog/countries` and `GET catalog/countries/{code}/visa-types`, both with
-  `?locale=`. Everything else is under `admin/catalog/*` and requires the admin role.
+- Public endpoints (rate limited): `GET catalog/countries`, `GET catalog/countries/{code}/visa-types` and
+  `GET catalog/document-types`, all with `?locale=`. Everything else is under `admin/catalog/*` and requires the admin role.
 - Other modules read prompts and questions through their `ICatalogService` adapter, which sends
   `GetActivePromptQuery` and `GetVisaTypeQuestionsQuery`. Both answer only for an active visa type of an active
   country.
 
-Not built yet: library articles and the list of required documents per visa type.
+Not built yet: library articles.
 

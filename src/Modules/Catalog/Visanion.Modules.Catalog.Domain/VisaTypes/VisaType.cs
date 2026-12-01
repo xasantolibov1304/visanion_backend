@@ -5,14 +5,14 @@ using Visanion.Modules.Catalog.Domain.VisaTypeTranslations;
 public sealed class VisaType
 {
     private readonly List<VisaTypeTranslation> _names = [];
-    private List<RequiredDocumentKind> _requiredDocumentKinds = [];
+    private List<string> _requiredDocumentTypes = [];
 
     public Guid Id { get; set; }
     public Guid CountryId { get; set; }
     public string Code { get; set; } = string.Empty;
     public bool IsActive { get; set; }
     public IReadOnlyCollection<VisaTypeTranslation> Names => _names;
-    public IReadOnlyCollection<RequiredDocumentKind> RequiredDocumentKinds => _requiredDocumentKinds;
+    public IReadOnlyCollection<string> RequiredDocumentTypes => _requiredDocumentTypes;
     public DateTime CreatedOnUtc { get; set; }
     public DateTime UpdatedOnUtc { get; set; }
 
@@ -20,7 +20,7 @@ public sealed class VisaType
         Guid countryId,
         string code,
         IReadOnlyDictionary<string, string> names,
-        IEnumerable<RequiredDocumentKind> requiredDocumentKinds,
+        IEnumerable<string> requiredDocumentTypes,
         DateTime utcNow)
     {
         var visaType = new VisaType
@@ -32,7 +32,7 @@ public sealed class VisaType
         };
 
         visaType.Rename(names, utcNow);
-        visaType.RequireDocuments(requiredDocumentKinds, utcNow);
+        visaType.RequireDocuments(requiredDocumentTypes, utcNow);
 
         return visaType;
     }
@@ -57,9 +57,9 @@ public sealed class VisaType
         UpdatedOnUtc = utcNow;
     }
 
-    public void RequireDocuments(IEnumerable<RequiredDocumentKind> kinds, DateTime utcNow)
+    public void RequireDocuments(IEnumerable<string> documentTypeCodes, DateTime utcNow)
     {
-        _requiredDocumentKinds = [.. kinds.Distinct()];
+        _requiredDocumentTypes = [.. documentTypeCodes.Distinct(StringComparer.Ordinal)];
         UpdatedOnUtc = utcNow;
     }
 

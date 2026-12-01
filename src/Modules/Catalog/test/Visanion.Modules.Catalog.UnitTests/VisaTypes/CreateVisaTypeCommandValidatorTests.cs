@@ -23,27 +23,27 @@ public class CreateVisaTypeCommandValidatorTests
         Assert.Contains(_validator.Validate(Command(code)).Errors, failure => failure.ErrorCode == VisaTypeErrors.CodeInvalid.Code);
 
     [Fact]
-    public void Validate_AcceptsEveryRequiredDocumentKind() =>
-        Assert.True(_validator.Validate(Command("F-1") with { RequiredDocumentKinds = Enum.GetValues<RequiredDocumentKind>() }).IsValid);
+    public void Validate_AcceptsDocumentTypeCodes() =>
+        Assert.True(_validator.Validate(Command("F-1") with { RequiredDocumentTypes = ["passport", "i20-form", "sevis-fee"] }).IsValid);
 
     [Fact]
-    public void Validate_RejectsAnUnknownRequiredDocumentKind()
+    public void Validate_RejectsAnEmptyRequiredDocumentType()
     {
-        var result = _validator.Validate(Command("F-1") with { RequiredDocumentKinds = [(RequiredDocumentKind)6] });
+        var result = _validator.Validate(Command("F-1") with { RequiredDocumentTypes = [""] });
 
         var failure = Assert.Single(result.Errors);
-        Assert.Equal(VisaTypeErrors.RequiredDocumentKindInvalid.Code, failure.ErrorCode);
-        Assert.Equal(nameof(CreateVisaTypeCommand.RequiredDocumentKinds), failure.PropertyName);
+        Assert.Equal(VisaTypeErrors.RequiredDocumentTypeUnknown.Code, failure.ErrorCode);
+        Assert.Equal(nameof(CreateVisaTypeCommand.RequiredDocumentTypes), failure.PropertyName);
     }
 
     [Fact]
-    public void Validate_RejectsADuplicateRequiredDocumentKind()
+    public void Validate_RejectsADuplicateRequiredDocumentType()
     {
         var result = _validator.Validate(
-            Command("F-1") with { RequiredDocumentKinds = [RequiredDocumentKind.Passport, RequiredDocumentKind.Passport] });
+            Command("F-1") with { RequiredDocumentTypes = ["passport", "passport"] });
 
         var failure = Assert.Single(result.Errors);
-        Assert.Equal(VisaTypeErrors.RequiredDocumentKindDuplicate.Code, failure.ErrorCode);
+        Assert.Equal(VisaTypeErrors.RequiredDocumentTypeDuplicate.Code, failure.ErrorCode);
     }
 
     private static CreateVisaTypeCommand Command(string code) => new(Guid.NewGuid(), code, TestData.English("Visa"), []);

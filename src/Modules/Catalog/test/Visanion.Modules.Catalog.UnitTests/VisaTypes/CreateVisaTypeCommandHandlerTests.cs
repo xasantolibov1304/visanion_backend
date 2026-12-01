@@ -9,6 +9,7 @@ public class CreateVisaTypeCommandHandlerTests
 {
     private readonly FakeCountryRepository _countries = new();
     private readonly FakeVisaTypeRepository _visaTypes = new();
+    private readonly FakeDocumentTypeRepository _documentTypes = new("passport", "i20-form", "financial-documents", "employment-letter");
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeClock _clock = new();
 
@@ -24,22 +25,22 @@ public class CreateVisaTypeCommandHandlerTests
         Assert.Equal(country.Id, visaType.CountryId);
         Assert.Equal("F-1", visaType.Code);
         Assert.False(visaType.IsActive);
-        Assert.Empty(visaType.RequiredDocumentKinds);
+        Assert.Empty(visaType.RequiredDocumentTypes);
         Assert.Equal(1, _unitOfWork.SaveCount);
     }
 
     [Fact]
-    public async Task Handle_SavesTheRequiredDocumentKinds()
+    public async Task Handle_SavesTheRequiredDocumentTypes()
     {
         var country = _countries.Add("US");
 
         var result = await Handler().Handle(
-            Command(country.Id) with { RequiredDocumentKinds = [RequiredDocumentKind.Passport, RequiredDocumentKind.AdmissionLetter] },
+            Command(country.Id) with { RequiredDocumentTypes = ["passport", "i20-form"] },
             default);
 
         Assert.True(result.IsSuccess);
         var visaType = Assert.Single(_visaTypes.VisaTypes);
-        Assert.Equal([RequiredDocumentKind.Passport, RequiredDocumentKind.AdmissionLetter], visaType.RequiredDocumentKinds);
+        Assert.Equal(["passport", "i20-form"], visaType.RequiredDocumentTypes);
     }
 
     [Fact]
@@ -75,8 +76,20 @@ public class CreateVisaTypeCommandHandlerTests
         Assert.Equal(0, _unitOfWork.SaveCount);
     }
 
+    [Fact]
+    public async Task Handle_WhenARequiredDocumentTypeIsNotInTheCatalog_ReportsIt()
+    {
+        var country = _countries.Add("US");
+
+        var result = await Handler().Handle(Command(country.Id) with { RequiredDocumentTypes = ["passport", "unknown-paper"] }, default);
+
+        Assert.Equal(VisaTypeErrors.RequiredDocumentTypeUnknown, result.Error);
+        Assert.Empty(_visaTypes.VisaTypes);
+        Assert.Equal(0, _unitOfWork.SaveCount);
+    }
+
     private static CreateVisaTypeCommand Command(Guid countryId) =>
         new(countryId, "F-1", TestData.English("Student visa"), []);
 
-    private CreateVisaTypeCommandHandler Handler() => new(_unitOfWork, _visaTypes, _countries, _clock);
+    private CreateVisaTypeCommandHandler Handler() => new(_unitOfWork, _visaTypes, _countries, _documentTypes, _clock);
 }

@@ -90,6 +90,76 @@ namespace Visanion.Modules.Catalog.Infrastructure.Database.Migrations
                     b.ToTable("country_translations", "catalog");
                 });
 
+            modelBuilder.Entity("Visanion.Modules.Catalog.Domain.DocumentTypeTranslations.DocumentTypeTranslation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DocumentTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_type_id");
+
+                    b.Property<string>("Locale")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("locale");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_type_translations");
+
+                    b.HasIndex("DocumentTypeId", "Locale")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_type_translations_document_type_id_locale");
+
+                    b.ToTable("document_type_translations", "catalog");
+                });
+
+            modelBuilder.Entity("Visanion.Modules.Catalog.Domain.DocumentTypes.DocumentType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("integer")
+                        .HasColumnName("category");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_on_utc");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTime>("UpdatedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_on_utc");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_types");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_types_code");
+
+                    b.ToTable("document_types", "catalog");
+                });
+
             modelBuilder.Entity("Visanion.Modules.Catalog.Domain.PromptVersions.PromptVersion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -279,10 +349,10 @@ namespace Visanion.Modules.Catalog.Infrastructure.Database.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
-                    b.PrimitiveCollection<string[]>("RequiredDocumentKinds")
+                    b.PrimitiveCollection<string[]>("RequiredDocumentTypes")
                         .IsRequired()
                         .HasColumnType("text[]")
-                        .HasColumnName("required_document_kinds");
+                        .HasColumnName("required_document_types");
 
                     b.Property<DateTime>("UpdatedOnUtc")
                         .HasColumnType("timestamp with time zone")
@@ -306,6 +376,16 @@ namespace Visanion.Modules.Catalog.Infrastructure.Database.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_country_translations_countries_country_id");
+                });
+
+            modelBuilder.Entity("Visanion.Modules.Catalog.Domain.DocumentTypeTranslations.DocumentTypeTranslation", b =>
+                {
+                    b.HasOne("Visanion.Modules.Catalog.Domain.DocumentTypes.DocumentType", null)
+                        .WithMany("Names")
+                        .HasForeignKey("DocumentTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_type_translations_document_types_document_type_id");
                 });
 
             modelBuilder.Entity("Visanion.Modules.Catalog.Domain.PromptVersions.PromptVersion", b =>
@@ -359,6 +439,11 @@ namespace Visanion.Modules.Catalog.Infrastructure.Database.Migrations
                 });
 
             modelBuilder.Entity("Visanion.Modules.Catalog.Domain.Countries.Country", b =>
+                {
+                    b.Navigation("Names");
+                });
+
+            modelBuilder.Entity("Visanion.Modules.Catalog.Domain.DocumentTypes.DocumentType", b =>
                 {
                     b.Navigation("Names");
                 });

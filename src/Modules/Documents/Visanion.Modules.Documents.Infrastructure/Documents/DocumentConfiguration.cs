@@ -16,7 +16,7 @@ internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.CountryCode).HasMaxLength(DocumentLimits.CountryCodeLength).IsFixedLength().IsRequired();
         builder.Property(x => x.VisaTypeCode).HasMaxLength(DocumentLimits.VisaTypeCodeMaxLength).IsRequired();
-        builder.Property(x => x.Kind).IsRequired();
+        builder.Property(x => x.Kind).HasMaxLength(DocumentLimits.KindMaxLength).IsRequired();
         builder.Property(x => x.FileName).HasMaxLength(DocumentLimits.FileNameMaxLength).IsRequired();
         builder.Property(x => x.ContentType).HasMaxLength(DocumentLimits.ContentTypeMaxLength).IsRequired();
         builder.Property(x => x.StorageKey).HasMaxLength(DocumentLimits.StorageKeyMaxLength).IsRequired();

@@ -8,11 +8,11 @@ internal static class ExtractionPromptRenderer
 {
     private static readonly string FieldNames = string.Join(", ", Enum.GetNames<DocumentField>());
 
-    internal static string RenderSystemPrompt(string template, Document document) =>
+    internal static string RenderSystemPrompt(string template, Document document, string kindName) =>
         new StringBuilder(template)
             .Replace("{{country}}", document.CountryCode)
             .Replace("{{visa_type}}", document.VisaTypeCode)
-            .Replace("{{document_kind}}", document.Kind.ToString())
+            .Replace("{{document_kind}}", kindName)
             .Replace("{{fields}}", FieldNames)
             .ToString();
 

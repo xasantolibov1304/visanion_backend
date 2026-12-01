@@ -10,7 +10,7 @@ internal sealed class UploadDocumentCommandValidator : AbstractValidator<UploadD
     {
         RuleFor(x => x.CountryCode).NotEmpty().CountryCode();
         RuleFor(x => x.VisaTypeCode).NotEmpty().MaximumLength(DocumentLimits.VisaTypeCodeMaxLength);
-        RuleFor(x => x.Kind).IsInEnum();
+        RuleFor(x => x.Kind).NotEmpty().MaximumLength(DocumentLimits.KindMaxLength);
         RuleFor(x => x.FileName).NotEmpty().MaximumLength(DocumentLimits.FileNameMaxLength);
 
         RuleFor(x => x.ContentType)

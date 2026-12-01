@@ -33,7 +33,7 @@ internal sealed class UploadDocument : IEndpoint
                 new UploadDocumentCommand(
                     request.CountryCode ?? string.Empty,
                     request.VisaTypeCode ?? string.Empty,
-                    request.Kind ?? default,
+                    request.Kind ?? string.Empty,
                     file.FileName,
                     content.ToArray(),
                     file.ContentType),

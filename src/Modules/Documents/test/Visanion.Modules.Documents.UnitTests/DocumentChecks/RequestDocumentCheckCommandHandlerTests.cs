@@ -31,9 +31,9 @@ public class RequestDocumentCheckCommandHandlerTests
     [Fact]
     public async Task Handle_QueuesACheckOfTheReadDocumentsForTheVisa()
     {
-        var passport = _documents.AddReady(_currentUser.UserId, DocumentKind.Passport, (DocumentField.FullName, "Aziz Karimov"));
+        var passport = _documents.AddReady(_currentUser.UserId, "passport", (DocumentField.FullName, "Aziz Karimov"));
         _documents.AddPending(_currentUser.UserId);
-        _documents.AddReady(Guid.NewGuid(), DocumentKind.Passport);
+        _documents.AddReady(Guid.NewGuid(), "passport");
 
         var result = await Handle();
 
@@ -61,7 +61,7 @@ public class RequestDocumentCheckCommandHandlerTests
     [Fact]
     public async Task Handle_WithoutAPaidPlan_AllowsTheFreeCheck()
     {
-        _documents.AddReady(_currentUser.UserId, DocumentKind.Passport);
+        _documents.AddReady(_currentUser.UserId, "passport");
         _billing.Allowance = new DocumentAllowance(false, 2, 1, 1, 1);
 
         var result = await Handle();
@@ -73,7 +73,7 @@ public class RequestDocumentCheckCommandHandlerTests
     [Fact]
     public async Task Handle_WithoutAPaidPlan_WhenTheFreeCheckIsUsed_ReportsFreeCheckUsed()
     {
-        _documents.AddReady(_currentUser.UserId, DocumentKind.Passport);
+        _documents.AddReady(_currentUser.UserId, "passport");
         _billing.Allowance = new DocumentAllowance(false, 2, 1, 1, 1);
         _usages.Add(_currentUser.UserId, checksUsed: 1);
 
@@ -87,7 +87,7 @@ public class RequestDocumentCheckCommandHandlerTests
     [Fact]
     public async Task Handle_WithoutAPaidPlanOrFreeChecks_ReportsPaidPlanRequired()
     {
-        _documents.AddReady(_currentUser.UserId, DocumentKind.Passport);
+        _documents.AddReady(_currentUser.UserId, "passport");
         _billing.Allowance = new DocumentAllowance(false, 2, 1, 0, 0);
 
         var result = await Handle();
@@ -98,7 +98,7 @@ public class RequestDocumentCheckCommandHandlerTests
     [Fact]
     public async Task Handle_WhenACheckIsPending_ReportsAlreadyPending()
     {
-        _documents.AddReady(_currentUser.UserId, DocumentKind.Passport);
+        _documents.AddReady(_currentUser.UserId, "passport");
         await Handle();
 
         var result = await Handle();
@@ -110,7 +110,7 @@ public class RequestDocumentCheckCommandHandlerTests
     [Fact]
     public async Task Handle_WhenTodaysChecksAreUsed_ReportsDailyLimitReached()
     {
-        var passport = _documents.AddReady(_currentUser.UserId, DocumentKind.Passport);
+        var passport = _documents.AddReady(_currentUser.UserId, "passport");
         var done = DocumentCheck.Request(_currentUser.UserId, "US", "F-1", "uz", [passport.Id], _clock.UtcNow);
         done.Complete(TestData.CheckPromptVersionId, RiskLevel.Low, "Consistent.", [], _clock.UtcNow);
         _checks.Insert(done);
@@ -123,7 +123,7 @@ public class RequestDocumentCheckCommandHandlerTests
     [Fact]
     public async Task Handle_WhenTheVisaHasNoCheckPrompt_ReportsUnavailable()
     {
-        _documents.AddReady(_currentUser.UserId, DocumentKind.Passport);
+        _documents.AddReady(_currentUser.UserId, "passport");
         _catalog.HasCheckPrompt = false;
 
         var result = await Handle();

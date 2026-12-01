@@ -141,6 +141,15 @@ public class UploadDocumentCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WhenTheDocumentTypeIsNotInTheCatalog_ReportsKindUnknown()
+    {
+        var result = await Handle(Command() with { Kind = "unknown-paper" });
+
+        Assert.Equal(DocumentErrors.KindUnknown, result.Error);
+        AssertNothingStored();
+    }
+
+    [Fact]
     public async Task Handle_WhenTheVisaHasNoExtractionPrompt_ReportsAnalysisUnavailable()
     {
         _catalog.HasExtractionPrompt = false;
@@ -160,7 +169,7 @@ public class UploadDocumentCommandHandlerTests
     }
 
     private static UploadDocumentCommand Command(string contentType = "application/pdf") =>
-        new("US", "F-1", DocumentKind.Passport, "  passport.pdf ", TestData.Pdf, contentType);
+        new("US", "F-1", "passport", "  passport.pdf ", TestData.Pdf, contentType);
 
     private Task<Result<Guid>> Handle(UploadDocumentCommand command) =>
         new UploadDocumentCommandHandler(

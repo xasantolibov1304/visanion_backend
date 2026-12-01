@@ -94,7 +94,7 @@ internal sealed class FakeDocumentRepository : IDocumentRepository
 
     public IReadOnlyCollection<Document> Documents => _documents;
 
-    public Document AddPending(Guid userId, DocumentKind kind = DocumentKind.Passport, string visaTypeCode = "F-1")
+    public Document AddPending(Guid userId, string kind = "passport", string visaTypeCode = "F-1")
     {
         var document = Document.Upload(
             userId,
@@ -111,7 +111,7 @@ internal sealed class FakeDocumentRepository : IDocumentRepository
         return document;
     }
 
-    public Document AddReady(Guid userId, DocumentKind kind, params (DocumentField Field, string Value)[] fields)
+    public Document AddReady(Guid userId, string kind, params (DocumentField Field, string Value)[] fields)
     {
         var document = AddPending(userId, kind);
         document.CompleteAnalysis(
@@ -216,6 +216,18 @@ internal sealed class FakeCatalogService : ICatalogService
     public bool HasExtractionPrompt { get; set; } = true;
 
     public bool HasCheckPrompt { get; set; } = true;
+
+    public Dictionary<string, string> DocumentTypes { get; } = new()
+    {
+        ["passport"] = "Passport",
+        ["i20-form"] = "I-20 Form",
+        ["financial-documents"] = "Financial documents"
+    };
+
+    public Task<Result<string>> GetDocumentTypeNameAsync(string code, CancellationToken cancellationToken = default) =>
+        Task.FromResult(DocumentTypes.TryGetValue(code, out var name)
+            ? Result.Success(name)
+            : Result.Failure<string>(Unavailable));
 
     public Task<Result<DocumentPrompt>> GetActiveExtractionPromptAsync(
         string countryCode,

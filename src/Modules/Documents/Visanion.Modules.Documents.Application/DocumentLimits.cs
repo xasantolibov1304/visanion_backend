@@ -8,6 +8,7 @@ public static class DocumentLimits
     public const int StorageKeyMaxLength = 128;
     public const int CountryCodeLength = 2;
     public const int VisaTypeCodeMaxLength = 16;
+    public const int KindMaxLength = 64;
     public const int LanguageMaxLength = 8;
     public const int FailureCodeMaxLength = 64;
     public const int FieldValueMaxLength = 500;

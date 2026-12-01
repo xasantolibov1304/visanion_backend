@@ -65,5 +65,5 @@ public class UploadDocumentCommandValidatorTests
         };
 
     private static UploadDocumentCommand Command(byte[] content, string contentType) =>
-        new("US", "F-1", DocumentKind.Passport, "file", content, contentType);
+        new("US", "F-1", "passport", "file", content, contentType);
 }

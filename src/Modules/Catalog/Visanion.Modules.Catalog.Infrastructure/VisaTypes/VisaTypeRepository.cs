@@ -17,5 +17,8 @@ internal sealed class VisaTypeRepository(CatalogDbContext dbContext) : IVisaType
     public async Task<bool> IsCodeTakenAsync(Guid countryId, string code, CancellationToken cancellationToken = default) =>
         await dbContext.VisaTypes.AnyAsync(x => x.CountryId == countryId && x.Code == code, cancellationToken);
 
+    public async Task<bool> AnyRequiresDocumentTypeAsync(string documentTypeCode, CancellationToken cancellationToken = default) =>
+        await dbContext.VisaTypes.AnyAsync(x => x.RequiredDocumentTypes.Contains(documentTypeCode), cancellationToken);
+
     public void Insert(VisaType visaType) => dbContext.VisaTypes.Add(visaType);
 }

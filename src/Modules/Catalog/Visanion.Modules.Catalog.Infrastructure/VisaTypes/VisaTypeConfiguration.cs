@@ -16,10 +16,9 @@ internal sealed class VisaTypeConfiguration : IEntityTypeConfiguration<VisaType>
 
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Code).HasMaxLength(VisaTypeLimits.CodeMaxLength).IsRequired();
-        builder.PrimitiveCollection(x => x.RequiredDocumentKinds)
+        builder.PrimitiveCollection(x => x.RequiredDocumentTypes)
             .UsePropertyAccessMode(PropertyAccessMode.Field)
-            .IsRequired()
-            .ElementType(element => element.HasConversion<string>());
+            .IsRequired();
         builder.Property(x => x.CreatedOnUtc).IsRequired();
         builder.Property(x => x.UpdatedOnUtc).IsRequired();
 

@@ -17,7 +17,7 @@ public class PurgeExpiredDocumentFilesCommandHandlerTests
     [Fact]
     public async Task Handle_DeletesExpiredFilesAndKeepsWhatWasRead()
     {
-        var expired = _documents.AddReady(Guid.NewGuid(), DocumentKind.Passport, (DocumentField.FullName, "Aziz Karimov"));
+        var expired = _documents.AddReady(Guid.NewGuid(), "passport", (DocumentField.FullName, "Aziz Karimov"));
         var fresh = _documents.AddPending(Guid.NewGuid());
         Store(expired);
         Store(fresh);

@@ -24,6 +24,9 @@ public sealed class ExtractionRequestBuilder(
             return Result.Failure<ExtractionRequest>(DocumentErrors.PromptUnavailable);
         }
 
+        var documentType = await catalogService.GetDocumentTypeNameAsync(document.Kind, cancellationToken);
+        var kindName = documentType.IsSuccess ? documentType.Data : document.Kind;
+
         var file = await fileStorage.DownloadAsync(document.StorageKey, cancellationToken);
         if (file is null)
         {
@@ -32,7 +35,7 @@ public sealed class ExtractionRequestBuilder(
 
         var modelRequest = new ModelRequest(
             ModelTier.Strong,
-            ExtractionPromptRenderer.RenderSystemPrompt(prompt.Data.Text, document),
+            ExtractionPromptRenderer.RenderSystemPrompt(prompt.Data.Text, document, kindName),
             [
                 new ModelMessage(
                     ModelRole.User,

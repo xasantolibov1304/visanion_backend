@@ -79,7 +79,7 @@ public class AnalyzeDocumentCommandHandlerTests
         Assert.Equal(ExtractionDraftSchema.Json, request.OutputJsonSchema);
         Assert.Equal("Read the Passport for F-1 in US.", request.SystemPrompt);
         var message = Assert.Single(request.Messages);
-        Assert.Equal("<document kind=\"Passport\" />", message.Text);
+        Assert.Equal("<document kind=\"passport\" />", message.Text);
         var attachment = Assert.Single(message.AttachedFiles);
         Assert.Equal(TestData.Pdf, attachment.Content);
         Assert.Equal("application/pdf", attachment.ContentType);
@@ -171,6 +171,17 @@ public class AnalyzeDocumentCommandHandlerTests
         await Handle();
 
         Assert.Equal(1, usage.UploadsUsed);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheDocumentTypeWasDeleted_NamesItByItsCode()
+    {
+        _catalog.DocumentTypes.Remove("passport");
+        _model.Enqueue(TestData.Reply(ValidJson));
+
+        await Handle();
+
+        Assert.Equal("Read the passport for F-1 in US.", Assert.Single(_model.Requests).SystemPrompt);
     }
 
     private string Field(DocumentField field) => _document.Fields.Single(extracted => extracted.Field == field).Value;

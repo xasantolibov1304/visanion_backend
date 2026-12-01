@@ -16,23 +16,23 @@ public class UpdateVisaTypeCommandValidatorTests
         Assert.True(_validator.Validate(Command([])).IsValid);
 
     [Fact]
-    public void Validate_RejectsAnUnknownRequiredDocumentKind()
+    public void Validate_RejectsAnEmptyRequiredDocumentType()
     {
-        var failure = Assert.Single(_validator.Validate(Command([(RequiredDocumentKind)99])).Errors);
+        var failure = Assert.Single(_validator.Validate(Command([""])).Errors);
 
-        Assert.Equal(VisaTypeErrors.RequiredDocumentKindInvalid.Code, failure.ErrorCode);
+        Assert.Equal(VisaTypeErrors.RequiredDocumentTypeUnknown.Code, failure.ErrorCode);
     }
 
     [Fact]
-    public void Validate_RejectsADuplicateRequiredDocumentKind()
+    public void Validate_RejectsADuplicateRequiredDocumentType()
     {
-        var command = Command([RequiredDocumentKind.FinancialStatement, RequiredDocumentKind.FinancialStatement]);
+        var command = Command(["financial-documents", "financial-documents"]);
 
         var failure = Assert.Single(_validator.Validate(command).Errors);
 
-        Assert.Equal(VisaTypeErrors.RequiredDocumentKindDuplicate.Code, failure.ErrorCode);
+        Assert.Equal(VisaTypeErrors.RequiredDocumentTypeDuplicate.Code, failure.ErrorCode);
     }
 
-    private static UpdateVisaTypeCommand Command(IReadOnlyCollection<RequiredDocumentKind>? kinds) =>
+    private static UpdateVisaTypeCommand Command(IReadOnlyCollection<string>? kinds) =>
         new(Guid.NewGuid(), TestData.English("Visa"), IsActive: true, kinds);
 }

@@ -11,7 +11,7 @@ public sealed class Document
     public Guid UserId { get; set; }
     public string CountryCode { get; set; } = string.Empty;
     public string VisaTypeCode { get; set; } = string.Empty;
-    public DocumentKind Kind { get; set; }
+    public string Kind { get; set; } = string.Empty;
     public string FileName { get; set; } = string.Empty;
     public string ContentType { get; set; } = string.Empty;
     public long SizeBytes { get; set; }
@@ -35,7 +35,7 @@ public sealed class Document
         Guid userId,
         string countryCode,
         string visaTypeCode,
-        DocumentKind kind,
+        string kind,
         string fileName,
         string contentType,
         long sizeBytes,

@@ -6,7 +6,7 @@ public sealed record DocumentSummaryResponse(
     Guid Id,
     string CountryCode,
     string VisaTypeCode,
-    DocumentKind Kind,
+    string Kind,
     string FileName,
     string ContentType,
     long SizeBytes,

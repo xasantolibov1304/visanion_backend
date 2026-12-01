@@ -64,7 +64,7 @@ internal sealed class GetDocumentFactsQueryHandler(IDbConnectionFactory dbConnec
     private sealed class FactRow
     {
         public Guid DocumentId { get; init; }
-        public DocumentKind Kind { get; init; }
+        public string Kind { get; init; } = string.Empty;
         public DocumentField Field { get; init; }
         public string Value { get; init; } = string.Empty;
     }

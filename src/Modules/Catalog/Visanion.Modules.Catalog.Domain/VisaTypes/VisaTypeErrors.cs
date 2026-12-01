@@ -22,14 +22,14 @@ public static class VisaTypeErrors
         uz: "Viza kodi uchun katta lotin harflari va raqamlardan foydalaning, ularni \"/\" yoki \"-\" bilan ajratish mumkin (masalan, F-1 yoki B1/B2).",
         ru: "Используйте в коде визы заглавные латинские буквы и цифры, при необходимости через \"/\" или \"-\" (например, F-1 или B1/B2).");
 
-    public static readonly Error RequiredDocumentKindInvalid = Error.Problem(
-        "VisaType.RequiredDocumentKindInvalid",
-        en: "Choose required documents from the list: Passport, AdmissionLetter, FinancialStatement, EmploymentLetter or PropertyDocument.",
-        uz: "Majburiy hujjatlarni ro'yxatdan tanlang: Passport, AdmissionLetter, FinancialStatement, EmploymentLetter yoki PropertyDocument.",
-        ru: "Выберите обязательные документы из списка: Passport, AdmissionLetter, FinancialStatement, EmploymentLetter или PropertyDocument.");
+    public static readonly Error RequiredDocumentTypeUnknown = Error.Problem(
+        "VisaType.RequiredDocumentTypeUnknown",
+        en: "Choose required documents from the document types in the catalog.",
+        uz: "Majburiy hujjatlarni katalogdagi hujjat turlaridan tanlang.",
+        ru: "Выберите обязательные документы из типов документов в каталоге.");
 
-    public static readonly Error RequiredDocumentKindDuplicate = Error.Problem(
-        "VisaType.RequiredDocumentKindDuplicate",
+    public static readonly Error RequiredDocumentTypeDuplicate = Error.Problem(
+        "VisaType.RequiredDocumentTypeDuplicate",
         en: "Each required document can be listed only once.",
         uz: "Har bir majburiy hujjat ro'yxatda faqat bir marta bo'lishi mumkin.",
         ru: "Каждый обязательный документ можно указать только один раз.");

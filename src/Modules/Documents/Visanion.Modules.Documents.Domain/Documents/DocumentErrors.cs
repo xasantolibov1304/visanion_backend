@@ -52,6 +52,12 @@ public static class DocumentErrors
         uz: "Bu fayl turi qo'llab-quvvatlanmaydi. PDF, JPEG, PNG yoki WebP fayl yuklang.",
         ru: "Этот тип файла не поддерживается. Загрузите файл PDF, JPEG, PNG или WebP.");
 
+    public static readonly Error KindUnknown = Error.Problem(
+        "Document.KindUnknown",
+        en: "Choose the document type from the list.",
+        uz: "Hujjat turini ro'yxatdan tanlang.",
+        ru: "Выберите тип документа из списка.");
+
     public static readonly Error AnalysisUnavailable = Error.NotFound(
         "Document.AnalysisUnavailable",
         en: "Document checks for this visa are not available yet.",
