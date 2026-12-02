@@ -8,5 +8,7 @@ public interface IDocumentTypeInput
 
     int SortOrder { get; }
 
+    bool AllowsMultipleFiles { get; }
+
     IReadOnlyDictionary<string, string> Names { get; }
 }

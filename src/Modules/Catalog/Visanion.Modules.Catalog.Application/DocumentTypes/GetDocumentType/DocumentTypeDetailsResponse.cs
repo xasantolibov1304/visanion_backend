@@ -7,6 +7,7 @@ public sealed record DocumentTypeDetailsResponse(
     string Code,
     DocumentCategory Category,
     int SortOrder,
+    bool AllowsMultipleFiles,
     DateTime CreatedOnUtc,
     DateTime UpdatedOnUtc)
 {

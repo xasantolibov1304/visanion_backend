@@ -17,7 +17,8 @@ internal sealed class GetDocumentTypesQueryHandler(IDbConnectionFactory dbConnec
             t.code AS {nameof(DocumentTypeResponse.Code)},
             COALESCE(n.name, d.name) AS {nameof(DocumentTypeResponse.Name)},
             t.category AS {nameof(DocumentTypeResponse.Category)},
-            t.sort_order AS {nameof(DocumentTypeResponse.SortOrder)}
+            t.sort_order AS {nameof(DocumentTypeResponse.SortOrder)},
+            t.allows_multiple_files AS {nameof(DocumentTypeResponse.AllowsMultipleFiles)}
         FROM catalog.document_types t
         JOIN catalog.document_type_translations d ON d.document_type_id = t.id AND d.locale = @DefaultLocale
         LEFT JOIN catalog.document_type_translations n ON n.document_type_id = t.id AND n.locale = @Locale

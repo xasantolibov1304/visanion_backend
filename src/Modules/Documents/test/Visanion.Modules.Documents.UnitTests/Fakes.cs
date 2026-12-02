@@ -132,6 +132,18 @@ internal sealed class FakeDocumentRepository : IDocumentRepository
             && document.UploadedOnUtc >= sinceUtc
             && document.Status != DocumentStatus.Failed));
 
+    public Task<bool> HasKindAsync(
+        Guid userId,
+        string countryCode,
+        string visaTypeCode,
+        string kind,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(_documents.Exists(document => document.UserId == userId
+                                                      && document.CountryCode == countryCode
+                                                      && document.VisaTypeCode == visaTypeCode
+                                                      && document.Kind == kind
+                                                      && document.Status != DocumentStatus.Failed));
+
     public Task<IReadOnlyList<Guid>> GetReadyIdsAsync(
         Guid userId,
         string countryCode,
@@ -217,17 +229,17 @@ internal sealed class FakeCatalogService : ICatalogService
 
     public bool HasCheckPrompt { get; set; } = true;
 
-    public Dictionary<string, string> DocumentTypes { get; } = new()
+    public Dictionary<string, DocumentTypeTerms> DocumentTypes { get; } = new()
     {
-        ["passport"] = "Passport",
-        ["i20-form"] = "I-20 Form",
-        ["financial-documents"] = "Financial documents"
+        ["passport"] = new DocumentTypeTerms("Passport", AllowsMultipleFiles: false),
+        ["i20-form"] = new DocumentTypeTerms("I-20 Form", AllowsMultipleFiles: false),
+        ["financial-documents"] = new DocumentTypeTerms("Financial documents", AllowsMultipleFiles: true)
     };
 
-    public Task<Result<string>> GetDocumentTypeNameAsync(string code, CancellationToken cancellationToken = default) =>
-        Task.FromResult(DocumentTypes.TryGetValue(code, out var name)
-            ? Result.Success(name)
-            : Result.Failure<string>(Unavailable));
+    public Task<Result<DocumentTypeTerms>> GetDocumentTypeAsync(string code, CancellationToken cancellationToken = default) =>
+        Task.FromResult(DocumentTypes.TryGetValue(code, out var terms)
+            ? Result.Success(terms)
+            : Result.Failure<DocumentTypeTerms>(Unavailable));
 
     public Task<Result<DocumentPrompt>> GetActiveExtractionPromptAsync(
         string countryCode,

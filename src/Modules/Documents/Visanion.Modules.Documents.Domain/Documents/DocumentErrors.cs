@@ -58,6 +58,12 @@ public static class DocumentErrors
         uz: "Hujjat turini ro'yxatdan tanlang.",
         ru: "Выберите тип документа из списка.");
 
+    public static readonly Error KindAlreadyUploaded = Error.Conflict(
+        "Document.KindAlreadyUploaded",
+        en: "You have already uploaded this document. Delete it first to upload a new file.",
+        uz: "Bu hujjatni allaqachon yuklagansiz. Yangi fayl yuklash uchun avval eskisini o'chiring.",
+        ru: "Вы уже загрузили этот документ. Чтобы загрузить новый файл, сначала удалите старый.");
+
     public static readonly Error AnalysisUnavailable = Error.NotFound(
         "Document.AnalysisUnavailable",
         en: "Document checks for this visa are not available yet.",

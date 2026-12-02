@@ -95,7 +95,7 @@ internal sealed class FakeDocumentTypeRepository : IDocumentTypeRepository
 
     public DocumentType Add(string code)
     {
-        var documentType = DocumentType.Create(code, DocumentCategory.Main, 0, TestData.English(code), TestData.CreatedOnUtc);
+        var documentType = DocumentType.Create(code, DocumentCategory.Main, 0, false, TestData.English(code), TestData.CreatedOnUtc);
         _documentTypes.Add(documentType);
         return documentType;
     }

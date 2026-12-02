@@ -6,6 +6,13 @@ public interface IDocumentRepository
 
     Task<int> CountUploadedSinceAsync(Guid userId, DateTime sinceUtc, CancellationToken cancellationToken = default);
 
+    Task<bool> HasKindAsync(
+        Guid userId,
+        string countryCode,
+        string visaTypeCode,
+        string kind,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<Guid>> GetReadyIdsAsync(
         Guid userId,
         string countryCode,

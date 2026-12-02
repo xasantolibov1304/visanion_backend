@@ -133,11 +133,55 @@ public class UploadDocumentCommandHandlerTests
     public async Task Handle_DoesNotCountFailedUploadsAgainstTheLimit()
     {
         _documents.AddPending(_currentUser.UserId).Fail("Document.ModelUnavailable", _clock.UtcNow);
-        _documents.AddPending(_currentUser.UserId);
+        _documents.AddPending(_currentUser.UserId, kind: "i20-form");
 
         var result = await Handle(Command());
 
         Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Handle_WhenASingleFileTypeIsAlreadyUploaded_ReportsKindAlreadyUploaded()
+    {
+        _documents.AddPending(_currentUser.UserId);
+
+        var result = await Handle(Command());
+
+        Assert.Equal(DocumentErrors.KindAlreadyUploaded, result.Error);
+        Assert.Single(_documents.Documents);
+        Assert.Empty(_storage.Files);
+        Assert.Equal(0, _unitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheSingleFileUploadFailed_AllowsANewFile()
+    {
+        _documents.AddPending(_currentUser.UserId).Fail("Document.ModelUnavailable", _clock.UtcNow);
+
+        var result = await Handle(Command());
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheSameFileTypeIsForAnotherVisa_AllowsIt()
+    {
+        _documents.AddPending(_currentUser.UserId, visaTypeCode: "B1/B2");
+
+        var result = await Handle(Command());
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheTypeAllowsSeveralFiles_StoresAnotherOne()
+    {
+        _documents.AddPending(_currentUser.UserId, kind: "financial-documents");
+
+        var result = await Handle(Command() with { Kind = "financial-documents" });
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, _documents.Documents.Count);
     }
 
     [Fact]

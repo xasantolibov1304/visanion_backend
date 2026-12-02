@@ -47,10 +47,16 @@ internal sealed class UploadDocumentCommandHandler(
             return Result.Failure<Guid>(allowed.Error);
         }
 
-        var documentType = await catalogService.GetDocumentTypeNameAsync(request.Kind, cancellationToken);
+        var documentType = await catalogService.GetDocumentTypeAsync(request.Kind, cancellationToken);
         if (documentType.IsFailure)
         {
             return Result.Failure<Guid>(DocumentErrors.KindUnknown);
+        }
+
+        if (!documentType.Data.AllowsMultipleFiles
+            && await repository.HasKindAsync(userId, request.CountryCode, request.VisaTypeCode, request.Kind, cancellationToken))
+        {
+            return Result.Failure<Guid>(DocumentErrors.KindAlreadyUploaded);
         }
 
         var prompt = await catalogService.GetActiveExtractionPromptAsync(

@@ -19,6 +19,7 @@ internal sealed class GetAllDocumentTypesQueryHandler(IDbConnectionFactory dbCon
             d.name AS {nameof(DocumentTypeSummaryResponse.Name)},
             t.category AS {nameof(DocumentTypeSummaryResponse.Category)},
             t.sort_order AS {nameof(DocumentTypeSummaryResponse.SortOrder)},
+            t.allows_multiple_files AS {nameof(DocumentTypeSummaryResponse.AllowsMultipleFiles)},
             t.updated_on_utc AS {nameof(DocumentTypeSummaryResponse.UpdatedOnUtc)}
         FROM catalog.document_types t
         JOIN catalog.document_type_translations d ON d.document_type_id = t.id AND d.locale = @DefaultLocale

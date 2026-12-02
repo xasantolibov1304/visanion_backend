@@ -24,8 +24,8 @@ public sealed class ExtractionRequestBuilder(
             return Result.Failure<ExtractionRequest>(DocumentErrors.PromptUnavailable);
         }
 
-        var documentType = await catalogService.GetDocumentTypeNameAsync(document.Kind, cancellationToken);
-        var kindName = documentType.IsSuccess ? documentType.Data : document.Kind;
+        var documentType = await catalogService.GetDocumentTypeAsync(document.Kind, cancellationToken);
+        var kindName = documentType.IsSuccess ? documentType.Data.Name : document.Kind;
 
         var file = await fileStorage.DownloadAsync(document.StorageKey, cancellationToken);
         if (file is null)

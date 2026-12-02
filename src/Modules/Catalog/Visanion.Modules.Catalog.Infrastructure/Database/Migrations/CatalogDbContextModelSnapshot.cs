@@ -128,6 +128,10 @@ namespace Visanion.Modules.Catalog.Infrastructure.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AllowsMultipleFiles")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allows_multiple_files");
+
                     b.Property<int>("Category")
                         .HasColumnType("integer")
                         .HasColumnName("category");

@@ -2,7 +2,7 @@ namespace Visanion.Modules.Documents.Catalog;
 
 using MediatR;
 using Visanion.Common.Domain;
-using Visanion.Modules.Catalog.Application.DocumentTypes.GetDocumentTypeName;
+using Visanion.Modules.Catalog.Application.DocumentTypes.GetDocumentTypeTerms;
 using Visanion.Modules.Catalog.Application.PromptVersions.GetActivePrompt;
 using Visanion.Modules.Catalog.Domain.PromptVersions;
 using Visanion.Modules.Documents.Application.Abstractions.Catalog;
@@ -15,8 +15,14 @@ public sealed class CatalogService(ISender sender) : ICatalogService
         CancellationToken cancellationToken = default) =>
         GetActivePromptAsync(PromptPurpose.DocumentExtraction, countryCode, visaTypeCode, cancellationToken);
 
-    public async Task<Result<string>> GetDocumentTypeNameAsync(string code, CancellationToken cancellationToken = default) =>
-        await sender.Send(new GetDocumentTypeNameQuery(code), cancellationToken);
+    public async Task<Result<DocumentTypeTerms>> GetDocumentTypeAsync(string code, CancellationToken cancellationToken = default)
+    {
+        var documentType = await sender.Send(new GetDocumentTypeTermsQuery(code), cancellationToken);
+
+        return documentType.IsSuccess
+            ? new DocumentTypeTerms(documentType.Data.Name, documentType.Data.AllowsMultipleFiles)
+            : Result.Failure<DocumentTypeTerms>(documentType.Error);
+    }
 
     public Task<Result<DocumentPrompt>> GetActiveCheckPromptAsync(
         string countryCode,

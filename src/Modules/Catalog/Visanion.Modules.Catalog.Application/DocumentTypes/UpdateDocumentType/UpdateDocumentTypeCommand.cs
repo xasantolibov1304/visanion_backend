@@ -11,6 +11,7 @@ public sealed record UpdateDocumentTypeCommand(
     Guid Id,
     DocumentCategory Category,
     int SortOrder,
+    bool AllowsMultipleFiles,
     IReadOnlyDictionary<string, string> Names) : ICommand, IDocumentTypeInput;
 
 internal sealed class UpdateDocumentTypeCommandHandler(
@@ -26,7 +27,12 @@ internal sealed class UpdateDocumentTypeCommandHandler(
             return Result.Failure(DocumentTypeErrors.NotFound);
         }
 
-        documentType.Change(request.Category, request.SortOrder, request.Names.Trimmed(), dateTimeProvider.UtcNow);
+        documentType.Change(
+            request.Category,
+            request.SortOrder,
+            request.AllowsMultipleFiles,
+            request.Names.Trimmed(),
+            dateTimeProvider.UtcNow);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

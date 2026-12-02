@@ -19,12 +19,13 @@ public class DocumentTypeCommandTests
     public async Task Create_AddsTheDocumentType()
     {
         var result = await new CreateDocumentTypeCommandHandler(_unitOfWork, _documentTypes, _clock)
-            .Handle(new CreateDocumentTypeCommand("i20-form", DocumentCategory.Main, 1, Names), default);
+            .Handle(new CreateDocumentTypeCommand("i20-form", DocumentCategory.Main, 1, false, Names), default);
 
         var documentType = Assert.Single(_documentTypes.DocumentTypes);
         Assert.Equal(documentType.Id, result.Data);
         Assert.Equal("i20-form", documentType.Code);
         Assert.Equal(DocumentCategory.Main, documentType.Category);
+        Assert.False(documentType.AllowsMultipleFiles);
         Assert.Equal("I-20 Form", documentType.Names.Single(name => name.Locale == "en").Name);
         Assert.Equal(1, _unitOfWork.SaveCount);
     }
@@ -35,7 +36,7 @@ public class DocumentTypeCommandTests
         _documentTypes.Add("i20-form");
 
         var result = await new CreateDocumentTypeCommandHandler(_unitOfWork, _documentTypes, _clock)
-            .Handle(new CreateDocumentTypeCommand("i20-form", DocumentCategory.Main, 1, Names), default);
+            .Handle(new CreateDocumentTypeCommand("i20-form", DocumentCategory.Main, 1, false, Names), default);
 
         Assert.Equal(DocumentTypeErrors.CodeTaken, result.Error);
         Assert.Equal(0, _unitOfWork.SaveCount);
@@ -48,26 +49,27 @@ public class DocumentTypeCommandTests
     [InlineData("i20--form")]
     public void CreateValidator_RejectsAMalformedCode(string code) =>
         Assert.Contains(
-            new CreateDocumentTypeCommandValidator().Validate(new CreateDocumentTypeCommand(code, DocumentCategory.Main, 1, Names)).Errors,
+            new CreateDocumentTypeCommandValidator().Validate(new CreateDocumentTypeCommand(code, DocumentCategory.Main, 1, false, Names)).Errors,
             failure => failure.ErrorCode == DocumentTypeErrors.CodeInvalid.Code);
 
     [Fact]
     public void CreateValidator_RejectsAnUnknownCategory() =>
         Assert.False(new CreateDocumentTypeCommandValidator()
-            .Validate(new CreateDocumentTypeCommand("i20-form", (DocumentCategory)9, 1, Names))
+            .Validate(new CreateDocumentTypeCommand("i20-form", (DocumentCategory)9, 1, false, Names))
             .IsValid);
 
     [Fact]
-    public async Task Update_ChangesTheCategoryOrderAndNames()
+    public async Task Update_ChangesTheCategoryOrderFilesRuleAndNames()
     {
         var documentType = _documentTypes.Add("ielts");
 
         var result = await new UpdateDocumentTypeCommandHandler(_unitOfWork, _documentTypes, _clock)
-            .Handle(new UpdateDocumentTypeCommand(documentType.Id, DocumentCategory.Secondary, 7, Names), default);
+            .Handle(new UpdateDocumentTypeCommand(documentType.Id, DocumentCategory.Secondary, 7, true, Names), default);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(DocumentCategory.Secondary, documentType.Category);
         Assert.Equal(7, documentType.SortOrder);
+        Assert.True(documentType.AllowsMultipleFiles);
         Assert.Equal(2, documentType.Names.Count);
         Assert.Equal("ielts", documentType.Code);
         Assert.Equal(_clock.UtcNow, documentType.UpdatedOnUtc);
@@ -77,7 +79,7 @@ public class DocumentTypeCommandTests
     public async Task Update_WhenMissing_ReportsNotFound()
     {
         var result = await new UpdateDocumentTypeCommandHandler(_unitOfWork, _documentTypes, _clock)
-            .Handle(new UpdateDocumentTypeCommand(Guid.NewGuid(), DocumentCategory.Main, 1, Names), default);
+            .Handle(new UpdateDocumentTypeCommand(Guid.NewGuid(), DocumentCategory.Main, 1, false, Names), default);
 
         Assert.Equal(DocumentTypeErrors.NotFound, result.Error);
     }
