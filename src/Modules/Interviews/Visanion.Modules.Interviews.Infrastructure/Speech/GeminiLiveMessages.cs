@@ -34,32 +34,43 @@ internal static class GeminiLiveMessages
             };
         }
 
-        return new JsonObject
+        var session = new JsonObject
         {
-            ["setup"] = new JsonObject
+            ["model"] = $"models/{speech.LiveModel}",
+            ["generationConfig"] = generationConfig,
+            ["systemInstruction"] = new JsonObject
             {
-                ["model"] = $"models/{speech.LiveModel}",
-                ["generationConfig"] = generationConfig,
-                ["systemInstruction"] = new JsonObject
-                {
-                    ["parts"] = SystemParts(setup.SystemPrompt, speech.LiveSessionInstruction, speech.LiveDeliveryInstruction)
-                },
-                ["inputAudioTranscription"] = new JsonObject(),
-                ["outputAudioTranscription"] = new JsonObject(),
-                ["realtimeInputConfig"] = new JsonObject
-                {
-                    ["automaticActivityDetection"] = ActivityDetection(speech)
-                },
-                ["contextWindowCompression"] = new JsonObject { ["slidingWindow"] = new JsonObject() },
-                ["tools"] = new JsonArray(new JsonObject
-                {
-                    ["functionDeclarations"] = new JsonArray(
-                        ConclusionToolDeclaration(speech.LiveConclusionToolDescription),
-                        ConductToolDeclaration(speech.LiveConductToolDescription))
-                })
-            }
+                ["parts"] = SystemParts(setup.SystemPrompt, SessionInstructions(setup.Kind, speech))
+            },
+            ["inputAudioTranscription"] = new JsonObject(),
+            ["outputAudioTranscription"] = new JsonObject(),
+            ["realtimeInputConfig"] = new JsonObject
+            {
+                ["automaticActivityDetection"] = ActivityDetection(speech)
+            },
+            ["contextWindowCompression"] = new JsonObject { ["slidingWindow"] = new JsonObject() }
         };
+
+        if (setup.Kind == LiveSessionKind.Interview)
+        {
+            session["tools"] = InterviewTools(speech);
+        }
+
+        return new JsonObject { ["setup"] = session };
     }
+
+    private static string[] SessionInstructions(LiveSessionKind kind, SpeechOptions speech) =>
+        kind == LiveSessionKind.Interview
+            ? [speech.LiveSessionInstruction, speech.LiveDeliveryInstruction]
+            : [speech.LiveDiscussionInstruction];
+
+    private static JsonArray InterviewTools(SpeechOptions speech) =>
+        new(new JsonObject
+        {
+            ["functionDeclarations"] = new JsonArray(
+                ConclusionToolDeclaration(speech.LiveConclusionToolDescription),
+                ConductToolDeclaration(speech.LiveConductToolDescription))
+        });
 
     internal static JsonObject ConclusionDeclined(string callId) =>
         FunctionResponse(callId, ConclusionTool, new JsonObject

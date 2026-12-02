@@ -40,6 +40,24 @@ public static class FeedbackReportErrors
         uz: "Bu intervyuda birorta savolga javob berilmagan, baholanadigan narsa yo'q.",
         ru: "В этом интервью нет ни одного ответа, оценивать нечего.");
 
+    public static readonly Error NotReady = Error.Conflict(
+        "Feedback.NotReady",
+        en: "Your feedback is not ready yet. You can talk it through with the consul once it is written.",
+        uz: "Fikr-mulohazangiz hali tayyor emas. U yozilgach, uni konsul bilan muhokama qilishingiz mumkin.",
+        ru: "Ваш отзыв ещё не готов. Обсудить его с консулом можно, когда он будет составлен.");
+
+    public static readonly Error DiscussionUnavailable = Error.NotFound(
+        "Feedback.DiscussionUnavailable",
+        en: "Talking through feedback is not available for this visa yet.",
+        uz: "Bu viza uchun fikr-mulohazani muhokama qilish hali mavjud emas.",
+        ru: "Обсуждение отзыва для этой визы пока недоступно.");
+
+    public static readonly Error DiscussionEnded = Error.Failure(
+        "Feedback.DiscussionEnded",
+        en: "The voice connection ended. Reconnect to keep talking about your feedback.",
+        uz: "Ovozli ulanish uzildi. Fikr-mulohaza haqida suhbatni davom ettirish uchun qayta ulaning.",
+        ru: "Голосовое соединение прервалось. Подключитесь снова, чтобы продолжить обсуждение отзыва.");
+
     public static readonly Error ModelUnavailable = Error.Failure(
         "Feedback.ModelUnavailable",
         en: "The AI could not write your feedback right now.",

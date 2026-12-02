@@ -22,6 +22,8 @@ public sealed class InterviewOptions
 
     public int LiveSessionMaxMinutes { get; init; } = 10;
 
+    public int FeedbackDiscussionSilenceSeconds { get; init; } = 10;
+
     public int WarningLimit(ConductViolation violation) =>
         violation switch
         {

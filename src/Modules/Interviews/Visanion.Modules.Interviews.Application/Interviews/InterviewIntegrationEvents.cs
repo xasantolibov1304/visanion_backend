@@ -11,6 +11,7 @@ internal static class InterviewIntegrationEvents
     internal const string TranscriptionPurpose = "AnswerTranscription";
     internal const string SpeechPurpose = "QuestionSpeech";
     internal const string LiveConsulPurpose = "LiveConsul";
+    internal const string FeedbackDiscussionPurpose = "FeedbackDiscussion";
 
     internal static InterviewFinishedIntegrationEvent Finished(Interview interview, DateTime utcNow) =>
         new(

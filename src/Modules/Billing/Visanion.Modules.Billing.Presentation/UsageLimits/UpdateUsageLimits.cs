@@ -26,7 +26,9 @@ internal sealed class UpdateUsageLimits : IEndpoint
                 request.TrialDocumentUploads,
                 request.TrialDocumentChecks,
                 request.DocumentUploadsPerDay,
-                request.DocumentChecksPerDay);
+                request.DocumentChecksPerDay,
+                request.TrialFeedbackDiscussionsPerInterview,
+                request.TrialFeedbackDiscussionMinutes);
 
             var result = await sender.Send(command, cancellationToken);
 

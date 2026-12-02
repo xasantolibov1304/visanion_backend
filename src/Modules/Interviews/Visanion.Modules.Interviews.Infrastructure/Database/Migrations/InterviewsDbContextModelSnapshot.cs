@@ -281,6 +281,11 @@ namespace Visanion.Modules.Interviews.Infrastructure.Database.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("difficulty");
 
+                    b.Property<int>("FeedbackDiscussionsStarted")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("feedback_discussions_started");
+
                     b.Property<string>("FeedbackLanguage")
                         .IsRequired()
                         .HasMaxLength(8)

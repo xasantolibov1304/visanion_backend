@@ -15,6 +15,7 @@ using Visanion.Modules.Interviews.Application.Abstractions.Data;
 using Visanion.Modules.Interviews.Application.Abstractions.Documents;
 using Visanion.Modules.Interviews.Application.Abstractions.Events;
 using Visanion.Modules.Interviews.Application.Abstractions.Users;
+using Visanion.Modules.Interviews.Application.FeedbackReports.DiscussMyFeedback;
 using Visanion.Modules.Interviews.Application.Interviews;
 using Visanion.Modules.Interviews.Application.Interviews.RunLiveInterview;
 using Visanion.Modules.Interviews.Application.Abstractions.Speech;
@@ -26,6 +27,7 @@ internal static class TestData
     public static readonly DateTime StartedOnUtc = new(2026, 1, 1, 8, 0, 0, DateTimeKind.Utc);
     public static readonly Guid PromptVersionId = Guid.NewGuid();
     public static readonly Guid FeedbackPromptVersionId = Guid.NewGuid();
+    public static readonly Guid FeedbackDiscussionPromptVersionId = Guid.NewGuid();
 
     public static IOptions<InterviewOptions> Options(int maxTurns = 3, int minTurns = 1) =>
         Microsoft.Extensions.Options.Options.Create(new InterviewOptions
@@ -170,6 +172,16 @@ internal sealed class FakeCatalogService : ICatalogService
             ? new ConsulPrompt(TestData.FeedbackPromptVersionId, "Feedback in {{feedback_language}} for {{visa_type}}")
             : Result.Failure<ConsulPrompt>(Unavailable));
 
+    public bool HasFeedbackDiscussionPrompt { get; set; } = true;
+
+    public Task<Result<ConsulPrompt>> GetActiveFeedbackDiscussionPromptAsync(
+        string countryCode,
+        string visaTypeCode,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(HasFeedbackDiscussionPrompt
+            ? new ConsulPrompt(TestData.FeedbackDiscussionPromptVersionId, "Coach in {{feedback_language}} for {{visa_type}}")
+            : Result.Failure<ConsulPrompt>(Unavailable));
+
     public Task<Result<ConsulPrompt>> GetPromptAsync(Guid promptVersionId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Prompt());
 
@@ -196,6 +208,14 @@ internal sealed class FakeBillingService : IBillingService
 
     public Task<Result<InterviewAllowance>> GetInterviewAllowanceAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Result.Success(Allowance));
+
+    public FeedbackDiscussionAllowance DiscussionAllowance { get; set; } = new(2, 5);
+
+    public Task<Result<FeedbackDiscussionAllowance>> GetFeedbackDiscussionAllowanceAsync(
+        Guid userId,
+        Guid interviewId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Success(DiscussionAllowance));
 }
 
 internal sealed class FakeDocumentsService : IDocumentsService
@@ -263,6 +283,8 @@ internal sealed class FakeLiveConsul : ILiveConsul
 
     public bool IsAvailable { get; set; } = true;
 
+    public bool KeepsOpen { get; set; }
+
     public LiveConsulSetup? Setup { get; private set; }
 
     public List<byte[]> ReceivedAudio { get; } = [];
@@ -295,6 +317,11 @@ internal sealed class FakeLiveConsul : ILiveConsul
             {
                 await Task.Yield();
                 yield return liveEvent;
+            }
+
+            if (consul.KeepsOpen)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
             }
         }
 
@@ -351,6 +378,43 @@ internal sealed class FakeLiveInterviewChannel : ILiveInterviewChannel
     public Task SendEventAsync(LiveInterviewEvent liveEvent, CancellationToken cancellationToken = default)
     {
         Events.Add(liveEvent);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeFeedbackDiscussionChannel : IFeedbackDiscussionChannel
+{
+    public List<byte[]> ApplicantAudio { get; } = [];
+
+    public bool ApplicantLeaves { get; set; }
+
+    public List<FeedbackDiscussionEvent> Events { get; } = [];
+
+    public List<byte[]> ConsulAudio { get; } = [];
+
+    public async IAsyncEnumerable<byte[]> ReadApplicantAudioAsync(
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        foreach (var chunk in ApplicantAudio)
+        {
+            yield return chunk;
+        }
+
+        if (!ApplicantLeaves)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+    }
+
+    public Task SendConsulAudioAsync(byte[] pcm, CancellationToken cancellationToken = default)
+    {
+        ConsulAudio.Add(pcm);
+        return Task.CompletedTask;
+    }
+
+    public Task SendEventAsync(FeedbackDiscussionEvent discussionEvent, CancellationToken cancellationToken = default)
+    {
+        Events.Add(discussionEvent);
         return Task.CompletedTask;
     }
 }

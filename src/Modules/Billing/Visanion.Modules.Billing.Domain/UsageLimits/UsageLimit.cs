@@ -10,6 +10,8 @@ public sealed class UsageLimit
     public int TrialDocumentChecks { get; set; }
     public int DocumentUploadsPerDay { get; set; }
     public int DocumentChecksPerDay { get; set; }
+    public int TrialFeedbackDiscussionsPerInterview { get; set; }
+    public int TrialFeedbackDiscussionMinutes { get; set; }
     public DateTime UpdatedOnUtc { get; set; }
 
     public void Change(
@@ -18,6 +20,8 @@ public sealed class UsageLimit
         int trialDocumentChecks,
         int documentUploadsPerDay,
         int documentChecksPerDay,
+        int trialFeedbackDiscussionsPerInterview,
+        int trialFeedbackDiscussionMinutes,
         DateTime utcNow)
     {
         TrialInterviews = trialInterviews;
@@ -25,6 +29,8 @@ public sealed class UsageLimit
         TrialDocumentChecks = trialDocumentChecks;
         DocumentUploadsPerDay = documentUploadsPerDay;
         DocumentChecksPerDay = documentChecksPerDay;
+        TrialFeedbackDiscussionsPerInterview = trialFeedbackDiscussionsPerInterview;
+        TrialFeedbackDiscussionMinutes = trialFeedbackDiscussionMinutes;
         UpdatedOnUtc = utcNow;
     }
 }

@@ -31,4 +31,6 @@ internal sealed class SpeechOptions
     public string LiveConclusionToolDescription { get; init; } = string.Empty;
 
     public string LiveConductToolDescription { get; init; } = string.Empty;
+
+    public string LiveDiscussionInstruction { get; init; } = string.Empty;
 }

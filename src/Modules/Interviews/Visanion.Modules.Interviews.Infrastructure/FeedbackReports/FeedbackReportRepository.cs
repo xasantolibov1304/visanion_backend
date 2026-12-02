@@ -18,6 +18,8 @@ internal sealed class FeedbackReportRepository(InterviewsDbContext dbContext) : 
         Guid interviewId,
         CancellationToken cancellationToken = default) =>
         await dbContext.FeedbackReports
+            .Include(x => x.Criteria)
+            .Include(x => x.AnswerReviews)
             .Where(x => x.InterviewId == interviewId)
             .OrderByDescending(x => x.RequestedOnUtc)
             .FirstOrDefaultAsync(cancellationToken);

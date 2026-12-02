@@ -5,14 +5,24 @@ using Visanion.Common.Application.Data;
 using Visanion.Common.Application.Messaging;
 using Visanion.Common.Domain;
 using Visanion.Modules.Interviews.Application.Abstractions.Authentication;
+using Visanion.Modules.Interviews.Application.Abstractions.Billing;
 using Visanion.Modules.Interviews.Domain.FeedbackReports;
 
 public sealed record GetMyFeedbackQuery(Guid InterviewId, Guid? ReportId = null) : IQuery<FeedbackReportResponse>;
 
 internal sealed class GetMyFeedbackQueryHandler(
     IDbConnectionFactory dbConnectionFactory,
-    ICurrentUser currentUser) : IQueryHandler<GetMyFeedbackQuery, FeedbackReportResponse>
+    ICurrentUser currentUser,
+    IBillingService billingService) : IQueryHandler<GetMyFeedbackQuery, FeedbackReportResponse>
 {
+    private const string DiscussionsStartedSql =
+        """
+        SELECT i.feedback_discussions_started
+        FROM interviews.interviews i
+        WHERE i.id = @InterviewId
+          AND i.user_id = @UserId
+        """;
+
     private const string ReportSql =
         $"""
         SELECT
@@ -80,6 +90,32 @@ internal sealed class GetMyFeedbackQueryHandler(
         var answers = await connection.QueryAsync<AnswerReviewResponse>(
             new CommandDefinition(AnswersSql, parameters, cancellationToken: cancellationToken));
 
-        return report with { Criteria = criteria.AsList(), Answers = answers.AsList() };
+        var discussionsStarted = await connection.ExecuteScalarAsync<int>(
+            new CommandDefinition(
+                DiscussionsStartedSql,
+                new { request.InterviewId, currentUser.UserId },
+                cancellationToken: cancellationToken));
+
+        var allowance = await GetDiscussionAllowanceAsync(request.InterviewId, cancellationToken);
+
+        return report with
+        {
+            Criteria = criteria.AsList(),
+            Answers = answers.AsList(),
+            DiscussionsLeft = allowance.SessionsLeft(discussionsStarted),
+            DiscussionMinutes = allowance.SessionMinutes
+        };
+    }
+
+    private async Task<FeedbackDiscussionAllowance> GetDiscussionAllowanceAsync(
+        Guid interviewId,
+        CancellationToken cancellationToken)
+    {
+        var allowance = await billingService.GetFeedbackDiscussionAllowanceAsync(
+            currentUser.UserId,
+            interviewId,
+            cancellationToken);
+
+        return allowance.IsSuccess ? allowance.Data : FeedbackDiscussionAllowance.None;
     }
 }

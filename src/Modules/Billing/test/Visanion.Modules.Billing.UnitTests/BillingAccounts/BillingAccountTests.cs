@@ -69,9 +69,11 @@ public class BillingAccountTests
         var adminId = Guid.NewGuid();
 
         var entitlement = _account.Grant(package, EntitlementSource.Admin, adminId, TestData.Now);
-        package.Change(1, "UZS", 99, null, 1, 0, TestData.Now);
+        package.Change(1, "UZS", 99, null, 9, 9, 1, 0, TestData.Now);
 
         Assert.Equal(10, entitlement.CreditsTotal);
+        Assert.Equal(2, entitlement.FeedbackDiscussionsPerInterview);
+        Assert.Equal(5, entitlement.FeedbackDiscussionMinutes);
         Assert.Equal(TestData.Now.AddDays(60), entitlement.ExpiresOnUtc);
         Assert.Equal(adminId, entitlement.GrantedByUserId);
     }

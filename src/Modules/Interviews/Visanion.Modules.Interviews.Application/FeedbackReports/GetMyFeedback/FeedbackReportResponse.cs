@@ -17,4 +17,8 @@ public sealed record FeedbackReportResponse(
     public IReadOnlyList<FeedbackCriterionResponse> Criteria { get; init; } = [];
 
     public IReadOnlyList<AnswerReviewResponse> Answers { get; init; } = [];
+
+    public int DiscussionsLeft { get; init; }
+
+    public int DiscussionMinutes { get; init; }
 }

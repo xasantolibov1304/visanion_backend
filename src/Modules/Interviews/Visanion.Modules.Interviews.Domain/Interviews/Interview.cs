@@ -21,6 +21,7 @@ public sealed class Interview
     public int MaxTurns { get; set; }
     public InterviewStatus Status { get; set; }
     public ConductViolation? TerminatedFor { get; set; }
+    public int FeedbackDiscussionsStarted { get; set; }
     public IReadOnlyCollection<InterviewTurn> Turns => _turns;
     public DateTime StartedOnUtc { get; set; }
     public DateTime? FinishedOnUtc { get; set; }
@@ -176,6 +177,23 @@ public sealed class Interview
 
         Status = InterviewStatus.Finished;
         FinishedOnUtc = utcNow;
+
+        return Result.Success();
+    }
+
+    public Result StartFeedbackDiscussion(int sessionsPerInterview)
+    {
+        if (sessionsPerInterview <= 0)
+        {
+            return Result.Failure(InterviewErrors.FeedbackDiscussionNotIncluded);
+        }
+
+        if (FeedbackDiscussionsStarted >= sessionsPerInterview)
+        {
+            return Result.Failure(InterviewErrors.FeedbackDiscussionLimitReached);
+        }
+
+        FeedbackDiscussionsStarted++;
 
         return Result.Success();
     }

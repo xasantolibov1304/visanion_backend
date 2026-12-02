@@ -14,6 +14,8 @@ internal static class UsageLimitReader
             l.trial_document_checks AS {nameof(UsageLimitsResponse.TrialDocumentChecks)},
             l.document_uploads_per_day AS {nameof(UsageLimitsResponse.DocumentUploadsPerDay)},
             l.document_checks_per_day AS {nameof(UsageLimitsResponse.DocumentChecksPerDay)},
+            l.trial_feedback_discussions_per_interview AS {nameof(UsageLimitsResponse.TrialFeedbackDiscussionsPerInterview)},
+            l.trial_feedback_discussion_minutes AS {nameof(UsageLimitsResponse.TrialFeedbackDiscussionMinutes)},
             l.updated_on_utc AS {nameof(UsageLimitsResponse.UpdatedOnUtc)}
         FROM billing.usage_limits l
         WHERE l.id = @Id

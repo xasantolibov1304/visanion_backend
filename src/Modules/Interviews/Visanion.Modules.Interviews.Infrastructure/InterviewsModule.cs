@@ -68,6 +68,7 @@ public static class InterviewsModule
         services.AddScoped<IFeedbackReportRepository, FeedbackReportRepository>();
         services.AddScoped<ConsulRequestBuilder>();
         services.AddScoped<FeedbackRequestBuilder>();
+        services.AddScoped<FeedbackDiscussionSetupBuilder>();
 
         services.AddSpeech(configuration);
 
