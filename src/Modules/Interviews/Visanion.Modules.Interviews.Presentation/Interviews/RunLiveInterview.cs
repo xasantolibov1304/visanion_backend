@@ -9,6 +9,8 @@ using Visanion.Common.Application.Authorization;
 using Visanion.Common.Presentation.Endpoints;
 using Visanion.Common.Presentation.RateLimiting;
 using Visanion.Modules.Interviews.Application.Interviews.RunLiveInterview;
+using Visanion.Modules.Interviews.Application.SocketTickets;
+using Visanion.Modules.Interviews.Domain.SocketTickets;
 using Visanion.Modules.Interviews.Presentation.Interviews.Live;
 
 internal sealed class RunLiveInterview : IEndpoint
@@ -39,6 +41,7 @@ internal sealed class RunLiveInterview : IEndpoint
 
             return Results.Empty;
         })
+        .WithMetadata(new SocketTicketRequirement(SocketTicketPurpose.LiveInterview))
         .RequireAuthorization(Policies.User)
         .RequireRateLimiting(RateLimitPolicies.Ai)
         .Produces(StatusCodes.Status101SwitchingProtocols)

@@ -353,6 +353,58 @@ namespace Visanion.Modules.Interviews.Infrastructure.Database.Migrations
                     b.ToTable("interviews", "interviews");
                 });
 
+            modelBuilder.Entity("Visanion.Modules.Interviews.Domain.SocketTickets.SocketTicket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_on_utc");
+
+                    b.Property<DateTime>("ExpiresOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_on_utc");
+
+                    b.Property<Guid>("InterviewId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("interview_id");
+
+                    b.Property<int>("Purpose")
+                        .HasColumnType("integer")
+                        .HasColumnName("purpose");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("token_hash")
+                        .IsFixedLength();
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_socket_tickets");
+
+                    b.HasIndex("ExpiresOnUtc")
+                        .HasDatabaseName("ix_socket_tickets_expires_on_utc");
+
+                    b.HasIndex("InterviewId")
+                        .HasDatabaseName("ix_socket_tickets_interview_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_socket_tickets_token_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_socket_tickets_user_id");
+
+                    b.ToTable("socket_tickets", "interviews");
+                });
+
             modelBuilder.Entity("Visanion.Modules.Interviews.Domain.AnswerReviews.AnswerReview", b =>
                 {
                     b.HasOne("Visanion.Modules.Interviews.Domain.FeedbackReports.FeedbackReport", null)
@@ -391,6 +443,16 @@ namespace Visanion.Modules.Interviews.Infrastructure.Database.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_interview_turns_interviews_interview_id");
+                });
+
+            modelBuilder.Entity("Visanion.Modules.Interviews.Domain.SocketTickets.SocketTicket", b =>
+                {
+                    b.HasOne("Visanion.Modules.Interviews.Domain.Interviews.Interview", null)
+                        .WithMany()
+                        .HasForeignKey("InterviewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_socket_tickets_interviews_interview_id");
                 });
 
             modelBuilder.Entity("Visanion.Modules.Interviews.Domain.FeedbackReports.FeedbackReport", b =>

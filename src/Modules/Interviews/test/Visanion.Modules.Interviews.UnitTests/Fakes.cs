@@ -1,5 +1,6 @@
 namespace Visanion.Modules.Interviews.UnitTests;
 
+using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Options;
@@ -21,6 +22,7 @@ using Visanion.Modules.Interviews.Application.Interviews.RunLiveInterview;
 using Visanion.Modules.Interviews.Application.Abstractions.Speech;
 using Visanion.Modules.Interviews.Domain.FeedbackReports;
 using Visanion.Modules.Interviews.Domain.Interviews;
+using Visanion.Modules.Interviews.Domain.SocketTickets;
 
 internal static class TestData
 {
@@ -476,5 +478,62 @@ internal sealed class FakeDbConnectionFactory(FakeUnitOfWork unitOfWork) : IDbCo
     {
         SaveCountWhenOpened = unitOfWork.SaveCount;
         throw new DatabaseReachedException();
+    }
+}
+
+internal sealed class FakeSocketTicketRepository : ISocketTicketRepository
+{
+    private readonly ConcurrentDictionary<Guid, SocketTicket> _tickets = new();
+    private TaskCompletionSource? _readersArrived;
+    private int _readersToAwait;
+
+    public IReadOnlyCollection<SocketTicket> Tickets => [.. _tickets.Values];
+
+    public void HoldReadsUntil(int readers)
+    {
+        _readersToAwait = readers;
+        _readersArrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    public async Task<SocketTicket?> GetByTokenHashAsync(string tokenHash, CancellationToken cancellationToken = default)
+    {
+        var ticket = _tickets.Values.SingleOrDefault(item => item.TokenHash == tokenHash);
+
+        if (_readersArrived is { } readersArrived)
+        {
+            if (Interlocked.Decrement(ref _readersToAwait) == 0)
+            {
+                readersArrived.SetResult();
+            }
+
+            await readersArrived.Task.WaitAsync(cancellationToken);
+        }
+
+        return ticket;
+    }
+
+    public void Insert(SocketTicket ticket) => _tickets[ticket.Id] = ticket;
+
+    public Task<bool> TryRemoveAsync(SocketTicket ticket, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_tickets.TryRemove(ticket.Id, out _));
+
+    public Task RemoveExpiredAsync(DateTime utcNow, CancellationToken cancellationToken = default)
+    {
+        foreach (var ticket in _tickets.Values.Where(item => item.ExpiresOnUtc <= utcNow))
+        {
+            _tickets.TryRemove(ticket.Id, out _);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        foreach (var ticket in _tickets.Values.Where(item => item.UserId == userId))
+        {
+            _tickets.TryRemove(ticket.Id, out _);
+        }
+
+        return Task.CompletedTask;
     }
 }

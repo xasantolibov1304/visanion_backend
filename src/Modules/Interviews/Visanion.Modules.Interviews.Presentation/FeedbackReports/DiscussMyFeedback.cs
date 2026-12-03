@@ -9,6 +9,8 @@ using Visanion.Common.Application.Authorization;
 using Visanion.Common.Presentation.Endpoints;
 using Visanion.Common.Presentation.RateLimiting;
 using Visanion.Modules.Interviews.Application.FeedbackReports.DiscussMyFeedback;
+using Visanion.Modules.Interviews.Application.SocketTickets;
+using Visanion.Modules.Interviews.Domain.SocketTickets;
 using Visanion.Modules.Interviews.Presentation.Interviews.Live;
 
 internal sealed class DiscussMyFeedback : IEndpoint
@@ -39,6 +41,7 @@ internal sealed class DiscussMyFeedback : IEndpoint
 
             return Results.Empty;
         })
+        .WithMetadata(new SocketTicketRequirement(SocketTicketPurpose.FeedbackDiscussion))
         .RequireAuthorization(Policies.User)
         .RequireRateLimiting(RateLimitPolicies.Ai)
         .Produces(StatusCodes.Status101SwitchingProtocols)

@@ -6,6 +6,7 @@ using Visanion.Api.Middleware;
 using Visanion.Common.Application;
 using Visanion.Common.Infrastructure;
 using Visanion.Common.Infrastructure.Authentication;
+using Visanion.Common.Infrastructure.Logging;
 using Visanion.Common.Presentation.Endpoints;
 using Visanion.Modules.Audit.Infrastructure;
 using Visanion.Modules.Billing.Infrastructure;
@@ -16,7 +17,9 @@ using Visanion.Modules.Users.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Host.UseSerilog((context, loggerConfig) => loggerConfig.ReadFrom.Configuration(context.Configuration));
+builder.Host.UseSerilog((context, loggerConfig) => loggerConfig
+    .ReadFrom.Configuration(context.Configuration)
+    .Enrich.With<SensitiveQueryRedactionEnricher>());
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();

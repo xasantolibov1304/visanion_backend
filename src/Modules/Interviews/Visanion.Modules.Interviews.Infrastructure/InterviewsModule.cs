@@ -1,10 +1,12 @@
 namespace Visanion.Modules.Interviews.Infrastructure;
 
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Visanion.Common.Infrastructure.Ai;
+using Visanion.Common.Infrastructure.Authentication;
 using Visanion.Common.Infrastructure.EventBus;
 using Visanion.Common.Infrastructure.Outbox;
 using Visanion.Common.Presentation.Endpoints;
@@ -25,12 +27,15 @@ using Visanion.Modules.Interviews.Catalog;
 using Visanion.Modules.Interviews.Documents;
 using Visanion.Modules.Interviews.Domain.FeedbackReports;
 using Visanion.Modules.Interviews.Domain.Interviews;
+using Visanion.Modules.Interviews.Domain.SocketTickets;
 using Visanion.Modules.Interviews.Infrastructure.Auditing;
 using Visanion.Modules.Interviews.Infrastructure.Authentication;
 using Visanion.Modules.Interviews.Infrastructure.Database;
 using Visanion.Modules.Interviews.Infrastructure.Events;
 using Visanion.Modules.Interviews.Infrastructure.FeedbackReports;
 using Visanion.Modules.Interviews.Infrastructure.Interviews;
+using Visanion.Modules.Interviews.Infrastructure.Jobs;
+using Visanion.Modules.Interviews.Infrastructure.SocketTickets;
 using Visanion.Modules.Interviews.Infrastructure.Speech;
 using Visanion.Modules.Interviews.Users;
 
@@ -66,11 +71,13 @@ public static class InterviewsModule
         services.AddScoped<IEventOutbox, EventOutbox>();
         services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<IFeedbackReportRepository, FeedbackReportRepository>();
+        services.AddScoped<ISocketTicketRepository, SocketTicketRepository>();
         services.AddScoped<ConsulRequestBuilder>();
         services.AddScoped<FeedbackRequestBuilder>();
         services.AddScoped<FeedbackDiscussionSetupBuilder>();
 
         services.AddSpeech(configuration);
+        services.AddSocketTickets();
 
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IUsersService, UsersService>();
@@ -78,6 +85,15 @@ public static class InterviewsModule
         services.AddScoped<IDocumentsService, DocumentsService>();
 
         services.AddOutboxProcessor(Schemas.Interviews);
+    }
+
+    private static void AddSocketTickets(this IServiceCollection services)
+    {
+        services.AddAuthentication()
+            .AddScheme<AuthenticationSchemeOptions, SocketTicketAuthenticationHandler>(SocketTicketAuthentication.Scheme, null);
+
+        services.AddScoped<PurgeExpiredSocketTicketsJob>();
+        services.AddHostedService<InterviewJobsRegistrar>();
     }
 
     private static void AddSpeech(this IServiceCollection services, IConfiguration configuration)

@@ -34,16 +34,22 @@ public static class AuthenticationExtensions
                 jwt.RequireHttpsMetadata = options.RequireHttpsMetadata;
                 jwt.MapInboundClaims = false;
                 jwt.TokenValidationParameters = TokenValidation.CreateParameters(options);
+                jwt.ForwardDefaultSelector = SocketTicketAuthentication.SelectScheme;
 
                 if (!string.IsNullOrWhiteSpace(options.MetadataAddress))
                 {
                     jwt.MetadataAddress = options.MetadataAddress;
                 }
+
                 jwt.Events = new JwtBearerEvents
                 {
                     OnMessageReceived = context =>
                     {
-                        context.Token ??= WebSocketAccessToken.Read(context.HttpContext);
+                        if (options.AllowWebSocketAccessToken)
+                        {
+                            context.Token ??= WebSocketAccessToken.Read(context.HttpContext);
+                        }
+
                         return Task.CompletedTask;
                     },
                     OnTokenValidated = context =>

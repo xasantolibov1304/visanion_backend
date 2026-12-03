@@ -259,8 +259,8 @@ A `Voice` interview can be held as a real-time conversation on Gemini Live (`Int
 `LiveVoice`), like a phone call: the applicant speaks, the consul answers by voice, either side can interrupt, and both
 sides' words appear in the chat as they are spoken.
 
-- The browser opens a WebSocket to `GET interviews/{id}/live?access_token=<access token>` (browsers cannot send an
-  `Authorization` header on a WebSocket, so the token is read from the query for WebSocket requests only).
+- The browser first gets a socket ticket (`POST interviews/{id}/socket-tickets` with `{ "purpose": "LiveInterview" }`,
+  see "Socket tickets" below), then opens a WebSocket to `GET interviews/{id}/live?ticket=<ticket>`.
 - Browser → server: binary frames of raw 16-bit little-endian mono PCM at 16 kHz (about 100 ms each, at most 64 KB).
 - Server → browser: binary frames of the consul's voice, 16-bit little-endian mono PCM at 24 kHz, and text frames
   with a JSON `LiveInterviewEvent`: `Ready` (`turnId`), `ConsulText` / `ApplicantText` (live transcript pieces,
@@ -292,13 +292,41 @@ sides' words appear in the chat as they are spoken.
   (audio tokens are priced per second of audio).
 - This handler is the second exception to "save once per handler": it saves after every completed turn.
 
+### Socket tickets
+
+Browsers cannot send an `Authorization` header on a WebSocket, and a query string ends up in server, proxy and
+load-balancer logs, so the sockets take a short-lived, single-use ticket instead of the access token.
+
+- `POST interviews/{id}/socket-tickets` (Bearer header, `ai` rate limit), body `{ "purpose": "LiveInterview" |
+  "FeedbackDiscussion" }`, returns `{ "ticket": "...", "expiresOnUtc": "..." }`. It checks only that the interview
+  belongs to the caller (`Interview.NotFound` otherwise); the socket still runs its own checks and reports them as
+  `Error` frames. An unknown purpose is `SocketTicket.UnknownPurpose` (400).
+- The ticket is 256 random bits, base64url, opaque. `interviews.socket_tickets` keeps only its SHA-256 hash with the
+  user id, interview id, purpose and expiry; no personal data. Lifetime: `Interviews:SocketTicketSeconds` (60).
+- A socket request with `?ticket=` is authenticated by the `SocketTicket` scheme (Common's JWT bearer scheme forwards
+  WebSocket requests that carry a ticket to it). It deletes the ticket's row first and accepts it only if exactly
+  that one row was deleted, so a ticket works once even across concurrent requests and API instances; then it checks
+  the expiry, the interview in the route and the endpoint's purpose. Any failure is a 401 before the upgrade, with no
+  detail; a ticket presented for the wrong interview or purpose is burnt too. On success the socket runs as the
+  ticket's user with the `user` role.
+- The client gets a new ticket right before every connect and reconnect.
+- Expired tickets that were never used are deleted by a recurring job (`Interviews:SocketTicketPurgeCron`);
+  deleting an account or an interview deletes its tickets.
+- The `ticket` and `access_token` query values are replaced with `[REDACTED]` in every log event
+  (`SensitiveQueryRedactionEnricher`).
+- `?access_token=<access token>` is no longer accepted on WebSocket requests: `Authentication:AllowWebSocketAccessToken`
+  is `false` (also the default when the key is missing). It was a transition switch for clients that had not moved
+  to tickets yet and will be removed.
+
 ### Talking through the feedback
 
 Once the latest report of a finished interview is `Ready`, the user can talk it through with the consul by voice,
 as with a person: "why did you count this answer as a mistake?", "what should I say instead?". It runs on Gemini
 Live like the live interview and works for text and voice interviews alike.
 
-- The browser opens a WebSocket to `GET interviews/{id}/feedback/discussion?access_token=<access token>`. Audio frames
+- The browser first gets a socket ticket (`POST interviews/{id}/socket-tickets` with
+  `{ "purpose": "FeedbackDiscussion" }`, see "Socket tickets" below), then opens a WebSocket to
+  `GET interviews/{id}/feedback/discussion?ticket=<ticket>`. Audio frames
   are the same as in the live interview. Text frames carry a JSON `FeedbackDiscussionEvent`: `Ready` (`reportId`),
   `ConsulText` / `ApplicantText` (live transcript pieces), `Interrupted`, `ConsulTurnEnded`, `TimeUp`,
   `SilenceTimeout`, `Error` (`errorCode`, `errorMessages`). `Ready` also carries `sessionsLeft` (after this one) and
