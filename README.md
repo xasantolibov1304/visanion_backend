@@ -56,8 +56,47 @@ service other than AWS). In Development the files go to the RustFS container (S3
 `visanion-documents`, created on the first upload). Without storage keys, uploads fail with a 500.
 `Authentication__MetadataAddress` is only needed when the API reaches Keycloak at another address than the public
 issuer (inside a private network). The realm file reads `KEYCLOAK_API_CLIENT_SECRET`, `FRONTEND_PUBLIC_URL`,
-`SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` and `VISANION_ADMIN_PASSWORD` from Keycloak's environment; in production set
+the `SMTP_*` settings below and `VISANION_ADMIN_PASSWORD` from Keycloak's environment; in production set
 all of them, and change or remove the imported admin after the first sign-in.
+
+### Email delivery
+
+Keycloak sends the verification and password reset emails itself; the API only asks it to. Locally the defaults
+point at Mailpit. For real delivery give Keycloak the SMTP settings of a transactional email provider (Brevo,
+Amazon SES, Resend, Postmark, ...), either in Keycloak's environment or, with `docker compose`, in a git-ignored
+`.env` next to `docker-compose.yml`:
+
+| Variable | Local default | Real provider |
+|---|---|---|
+| `SMTP_HOST` | `visanion.mail` | the provider's SMTP host |
+| `SMTP_PORT` | `1025` | `587` (STARTTLS) or `465` (SSL) |
+| `SMTP_FROM` | `no-reply@visanion.local` | an address on a domain verified at the provider (SPF, DKIM, DMARC) |
+| `SMTP_FROM_DISPLAY_NAME` | `VISANION` | |
+| `SMTP_REPLY_TO` | empty | optional |
+| `SMTP_AUTH` | `false` | `true` |
+| `SMTP_USER`, `SMTP_PASSWORD` | empty | the provider's SMTP credentials (a secret) |
+| `SMTP_STARTTLS` | `false` | `true` on port 587 |
+| `SMTP_SSL` | `false` | `true` on port 465 |
+
+The values are read only when the realm is imported. For a realm that already exists, change them in the Keycloak
+console (**Realm settings → Email**, which also has **Test connection**) or recreate the realm. The links in the
+emails use Keycloak's public address, so in production Keycloak must run with `KC_HOSTNAME` set to its public URL.
+
+### Keycloak theme
+
+`keycloak/themes/visanion` is mounted into Keycloak (`/opt/keycloak/themes`) and set as the realm's login and email
+theme. It carries the frontend's colours and logo and the texts in `en`, `uz` and `ru`:
+
+- `email/`: the verification and password reset emails (HTML and plain text). Password reset goes through
+  Keycloak's `execute-actions-email`, so `executeActions.ftl` shows the reset wording when the only action is
+  `UPDATE_PASSWORD`.
+- `login/`: the pages the email links open. `info.ftl` takes its headings from the page's own language, because
+  Keycloak resolves the stock heading in the browser's language and the text in the user's.
+
+Keycloak writes the email and the pages in the user's `locale` attribute (set with the profile), otherwise in the
+realm default, English. Base Keycloak has no Uzbek texts, so `messages_uz.properties` also translates the stock
+messages these pages show. In `start-dev` Keycloak does not cache themes, so an edit shows on the next page load.
+For an existing realm set the theme in the console (**Realm settings → Themes**).
 
 ## Authentication
 
