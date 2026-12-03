@@ -545,7 +545,12 @@ Schema `users`. Owns the local record of each Keycloak account, profiles, consen
   The interview reads the onboarding as the consul's context through `GetApplicantProfileQuery`, which also says
   whether the user has an active AI-processing consent.
 - Admins list every account with `GET admin/users` (paged; `search` matches email and name, `role` filters by a
-  stored role). Accounts without a profile are listed too, with empty profile fields. `POST admin/users/{id}/view`
+  stored role, `isSubscriber` keeps only subscribers or only the rest; `sortField=is_subscriber` sorts by it). Each
+  row has `isSubscriber`: the user holds a Billing package that has not expired and still covers interviews (a time
+  pass, or credits left). Users asks Billing for the subscriber ids through the `IBillingService` adapter
+  (`Visanion.Modules.Users.Billing`, `GetSubscriberIdsQuery`) and matches them in its own SQL, so the list never
+  reads the `billing` schema; once subscribers number in the tens of thousands this should become a local copy kept
+  up to date by Billing events. Accounts without a profile are listed too, with empty profile fields. `POST admin/users/{id}/view`
   returns the account, profile, roles, consent history, onboarding and Keycloak's sign-in status (locked out,
   failed attempts, active sessions, last sign-in; `null` when Keycloak cannot be reached); it is audited (see
   Audit module).

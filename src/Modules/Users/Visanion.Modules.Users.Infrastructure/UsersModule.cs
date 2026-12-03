@@ -8,10 +8,12 @@ using Visanion.Common.Infrastructure.Outbox;
 using Visanion.Common.Presentation.Endpoints;
 using Visanion.Modules.Users.Application.Abstractions.Auditing;
 using Visanion.Modules.Users.Application.Abstractions.Authentication;
+using Visanion.Modules.Users.Application.Abstractions.Billing;
 using Visanion.Modules.Users.Application.Abstractions.Catalog;
 using Visanion.Modules.Users.Application.Abstractions.Data;
 using Visanion.Modules.Users.Application.Abstractions.Events;
 using Visanion.Modules.Users.Application.Abstractions.Identity;
+using Visanion.Modules.Users.Billing;
 using Visanion.Modules.Users.Catalog;
 using Visanion.Modules.Users.Domain.Accounts;
 using Visanion.Modules.Users.Domain.UserOnboardings;
@@ -55,6 +57,7 @@ public static class UsersModule
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IUserOnboardingRepository, UserOnboardingRepository>();
 
+        services.AddScoped<IBillingService, BillingService>();
         services.AddScoped<ICatalogService, CatalogService>();
 
         services.AddScoped<IEventOutbox, EventOutbox>();
