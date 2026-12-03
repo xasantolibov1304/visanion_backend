@@ -6,4 +6,6 @@ public sealed record UsageLimitsResponse(
     int TrialDocumentChecks,
     int DocumentUploadsPerDay,
     int DocumentChecksPerDay,
+    int TrialFeedbackDiscussionsPerInterview,
+    int TrialFeedbackDiscussionMinutes,
     DateTime UpdatedOnUtc);

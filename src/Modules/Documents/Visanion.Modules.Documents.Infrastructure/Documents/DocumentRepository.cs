@@ -16,6 +16,20 @@ internal sealed class DocumentRepository(DocumentsDbContext dbContext) : IDocume
             x => x.UserId == userId && x.UploadedOnUtc >= sinceUtc && x.Status != DocumentStatus.Failed,
             cancellationToken);
 
+    public async Task<bool> HasKindAsync(
+        Guid userId,
+        string countryCode,
+        string visaTypeCode,
+        string kind,
+        CancellationToken cancellationToken = default) =>
+        await dbContext.Documents.AnyAsync(
+            x => x.UserId == userId
+                 && x.CountryCode == countryCode
+                 && x.VisaTypeCode == visaTypeCode
+                 && x.Kind == kind
+                 && x.Status != DocumentStatus.Failed,
+            cancellationToken);
+
     public async Task<IReadOnlyList<Guid>> GetReadyIdsAsync(
         Guid userId,
         string countryCode,

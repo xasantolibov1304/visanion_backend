@@ -140,6 +140,14 @@ namespace Visanion.Modules.Billing.Infrastructure.Database.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_on_utc");
 
+                    b.Property<int>("FeedbackDiscussionMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("feedback_discussion_minutes");
+
+                    b.Property<int>("FeedbackDiscussionsPerInterview")
+                        .HasColumnType("integer")
+                        .HasColumnName("feedback_discussions_per_interview");
+
                     b.Property<Guid?>("GrantedByUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("granted_by_user_id");
@@ -274,6 +282,14 @@ namespace Visanion.Modules.Billing.Infrastructure.Database.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("daily_interview_limit");
 
+                    b.Property<int>("FeedbackDiscussionMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("feedback_discussion_minutes");
+
+                    b.Property<int>("FeedbackDiscussionsPerInterview")
+                        .HasColumnType("integer")
+                        .HasColumnName("feedback_discussions_per_interview");
+
                     b.Property<int?>("InterviewCredits")
                         .HasColumnType("integer")
                         .HasColumnName("interview_credits");
@@ -334,6 +350,14 @@ namespace Visanion.Modules.Billing.Infrastructure.Database.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("trial_document_uploads");
 
+                    b.Property<int>("TrialFeedbackDiscussionMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("trial_feedback_discussion_minutes");
+
+                    b.Property<int>("TrialFeedbackDiscussionsPerInterview")
+                        .HasColumnType("integer")
+                        .HasColumnName("trial_feedback_discussions_per_interview");
+
                     b.Property<int>("TrialInterviews")
                         .HasColumnType("integer")
                         .HasColumnName("trial_interviews");
@@ -355,6 +379,8 @@ namespace Visanion.Modules.Billing.Infrastructure.Database.Migrations
                             DocumentUploadsPerDay = 10,
                             TrialDocumentChecks = 1,
                             TrialDocumentUploads = 1,
+                            TrialFeedbackDiscussionMinutes = 5,
+                            TrialFeedbackDiscussionsPerInterview = 1,
                             TrialInterviews = 1,
                             UpdatedOnUtc = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Utc)
                         });

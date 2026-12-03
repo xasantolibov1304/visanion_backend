@@ -1,10 +1,12 @@
 namespace Visanion.Modules.Interviews.UnitTests.Interviews;
 
 using Visanion.Modules.Interviews.Application.Interviews.DeleteInterviewsDataForUser;
+using Visanion.Modules.Interviews.Domain.SocketTickets;
 
 public class DeleteInterviewsDataForUserCommandHandlerTests
 {
     private readonly FakeInterviewRepository _interviews = new();
+    private readonly FakeSocketTicketRepository _socketTickets = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
 
     [Fact]
@@ -13,11 +15,15 @@ public class DeleteInterviewsDataForUserCommandHandlerTests
         var userId = Guid.NewGuid();
         _interviews.AddInProgress(userId);
         var other = _interviews.AddInProgress(Guid.NewGuid());
+        _socketTickets.Insert(SocketTicket.Issue("hash-1", userId, Guid.NewGuid(), SocketTicketPurpose.LiveInterview, TimeSpan.FromMinutes(1), TestData.StartedOnUtc));
+        var otherTicket = SocketTicket.Issue("hash-2", other.UserId, other.Id, SocketTicketPurpose.LiveInterview, TimeSpan.FromMinutes(1), TestData.StartedOnUtc);
+        _socketTickets.Insert(otherTicket);
 
         var result = await Handler().Handle(new DeleteInterviewsDataForUserCommand(userId), default);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(other, Assert.Single(_interviews.Interviews));
+        Assert.Equal(otherTicket, Assert.Single(_socketTickets.Tickets));
         Assert.Equal(1, _unitOfWork.SaveCount);
     }
 
@@ -29,5 +35,5 @@ public class DeleteInterviewsDataForUserCommandHandlerTests
         Assert.True(result.IsSuccess);
     }
 
-    private DeleteInterviewsDataForUserCommandHandler Handler() => new(_unitOfWork, _interviews);
+    private DeleteInterviewsDataForUserCommandHandler Handler() => new(_unitOfWork, _interviews, _socketTickets);
 }

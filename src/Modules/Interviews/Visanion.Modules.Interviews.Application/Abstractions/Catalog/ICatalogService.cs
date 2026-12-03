@@ -14,6 +14,11 @@ public interface ICatalogService
         string visaTypeCode,
         CancellationToken cancellationToken = default);
 
+    Task<Result<ConsulPrompt>> GetActiveFeedbackDiscussionPromptAsync(
+        string countryCode,
+        string visaTypeCode,
+        CancellationToken cancellationToken = default);
+
     Task<Result<ConsulPrompt>> GetPromptAsync(Guid promptVersionId, CancellationToken cancellationToken = default);
 
     Task<Result<IReadOnlyList<string>>> GetQuestionsAsync(

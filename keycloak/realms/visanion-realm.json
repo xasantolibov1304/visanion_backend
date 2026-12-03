@@ -1,11 +1,14 @@
 {
   "realm": "visanion",
+  "displayName": "VISANION",
   "enabled": true,
+  "loginTheme": "visanion",
+  "emailTheme": "visanion",
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": true,
-  "verifyEmail": false,
+  "verifyEmail": true,
   "internationalizationEnabled": true,
   "supportedLocales": [
     "en",
@@ -32,10 +35,13 @@
     "host": "${SMTP_HOST:visanion.mail}",
     "port": "${SMTP_PORT:1025}",
     "from": "${SMTP_FROM:no-reply@visanion.local}",
-    "fromDisplayName": "VISANION",
-    "auth": "false",
-    "ssl": "false",
-    "starttls": "false"
+    "fromDisplayName": "${SMTP_FROM_DISPLAY_NAME:VISANION}",
+    "replyTo": "${SMTP_REPLY_TO:}",
+    "auth": "${SMTP_AUTH:false}",
+    "user": "${SMTP_USER:}",
+    "password": "${SMTP_PASSWORD:}",
+    "ssl": "${SMTP_SSL:false}",
+    "starttls": "${SMTP_STARTTLS:false}"
   },
   "roles": {
     "realm": [
@@ -58,10 +64,10 @@
       "directAccessGrantsEnabled": true,
       "serviceAccountsEnabled": true,
       "redirectUris": [
-        "${FRONTEND_PUBLIC_URL:http://localhost:3000}/*"
+        "${FRONTEND_PUBLIC_URL:http://localhost:5173}/*"
       ],
       "webOrigins": [
-        "${FRONTEND_PUBLIC_URL:http://localhost:3000}"
+        "${FRONTEND_PUBLIC_URL:http://localhost:5173}"
       ],
       "protocolMappers": [
         {

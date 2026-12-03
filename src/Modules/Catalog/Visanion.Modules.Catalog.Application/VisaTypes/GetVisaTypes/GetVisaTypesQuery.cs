@@ -41,7 +41,8 @@ internal sealed class GetVisaTypesQueryHandler(IDbConnectionFactory dbConnection
             v.id AS {nameof(RequiredDocumentRow.VisaTypeId)},
             dt.code AS {nameof(RequiredDocumentRow.Code)},
             COALESCE(n.name, d.name) AS {nameof(RequiredDocumentRow.Name)},
-            dt.category AS {nameof(RequiredDocumentRow.Category)}
+            dt.category AS {nameof(RequiredDocumentRow.Category)},
+            dt.allows_multiple_files AS {nameof(RequiredDocumentRow.AllowsMultipleFiles)}
         FROM catalog.visa_types v
         CROSS JOIN LATERAL unnest(v.required_document_types) AS r(code)
         JOIN catalog.document_types dt ON dt.code = r.code
@@ -94,7 +95,8 @@ internal sealed class GetVisaTypesQueryHandler(IDbConnectionFactory dbConnection
         public string Code { get; init; } = string.Empty;
         public string Name { get; init; } = string.Empty;
         public DocumentCategory Category { get; init; }
+        public bool AllowsMultipleFiles { get; init; }
 
-        public RequiredDocumentResponse ToResponse() => new(Code, Name, Category);
+        public RequiredDocumentResponse ToResponse() => new(Code, Name, Category, AllowsMultipleFiles);
     }
 }

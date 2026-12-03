@@ -11,6 +11,7 @@ public sealed record CreateDocumentTypeCommand(
     string Code,
     DocumentCategory Category,
     int SortOrder,
+    bool AllowsMultipleFiles,
     IReadOnlyDictionary<string, string> Names) : ICommand<Guid>, IDocumentTypeInput;
 
 internal sealed class CreateDocumentTypeCommandHandler(
@@ -29,6 +30,7 @@ internal sealed class CreateDocumentTypeCommandHandler(
             request.Code,
             request.Category,
             request.SortOrder,
+            request.AllowsMultipleFiles,
             request.Names.Trimmed(),
             dateTimeProvider.UtcNow);
 

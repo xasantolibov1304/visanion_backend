@@ -27,11 +27,11 @@ internal static class TestData
             }
         });
 
-    public static Package Credits(int credits = 10, int validityDays = 60) =>
-        Package.Create("starter-10", PackageKind.Credits, 4_900_000, "UZS", credits, null, validityDays, 0, Names, Now);
+    public static Package Credits(int credits = 10, int validityDays = 60, int discussions = 2, int discussionMinutes = 5) =>
+        Package.Create("starter-10", PackageKind.Credits, 4_900_000, "UZS", credits, null, discussions, discussionMinutes, validityDays, 0, Names, Now);
 
     public static Package TimePass(int dailyLimit = 3, int validityDays = 30) =>
-        Package.Create("pass-30", PackageKind.TimePass, 9_900_000, "UZS", null, dailyLimit, validityDays, 1, Names, Now);
+        Package.Create("pass-30", PackageKind.TimePass, 9_900_000, "UZS", null, dailyLimit, 3, 10, validityDays, 1, Names, Now);
 }
 
 internal sealed class FakeUsageLimitRepository : IUsageLimitRepository

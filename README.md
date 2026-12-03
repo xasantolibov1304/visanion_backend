@@ -35,7 +35,7 @@ Keycloak imports `keycloak/realms/visanion-realm.json`, which also creates a loc
 `admin@visanion.local` / `visanion-admin`. The import runs only while the realm does not exist; to apply a
 changed realm file locally, drop and recreate the `visanion_keycloak` database and restart Keycloak.
 
-To try the API in Swagger: `POST auth/register`, then `POST auth/login`, copy `data.accessToken` into
+To try the API in Swagger: `POST auth/register`, open the verification link from Mailpit, then `POST auth/login`, copy `data.accessToken` into
 **Authorize**, then `POST users/me` to create the profile.
 
 Add a migration:
@@ -56,8 +56,47 @@ service other than AWS). In Development the files go to the RustFS container (S3
 `visanion-documents`, created on the first upload). Without storage keys, uploads fail with a 500.
 `Authentication__MetadataAddress` is only needed when the API reaches Keycloak at another address than the public
 issuer (inside a private network). The realm file reads `KEYCLOAK_API_CLIENT_SECRET`, `FRONTEND_PUBLIC_URL`,
-`SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` and `VISANION_ADMIN_PASSWORD` from Keycloak's environment; in production set
+the `SMTP_*` settings below and `VISANION_ADMIN_PASSWORD` from Keycloak's environment; in production set
 all of them, and change or remove the imported admin after the first sign-in.
+
+### Email delivery
+
+Keycloak sends the verification and password reset emails itself; the API only asks it to. Locally the defaults
+point at Mailpit. For real delivery give Keycloak the SMTP settings of a transactional email provider (Brevo,
+Amazon SES, Resend, Postmark, ...), either in Keycloak's environment or, with `docker compose`, in a git-ignored
+`.env` next to `docker-compose.yml`:
+
+| Variable | Local default | Real provider |
+|---|---|---|
+| `SMTP_HOST` | `visanion.mail` | the provider's SMTP host |
+| `SMTP_PORT` | `1025` | `587` (STARTTLS) or `465` (SSL) |
+| `SMTP_FROM` | `no-reply@visanion.local` | an address on a domain verified at the provider (SPF, DKIM, DMARC) |
+| `SMTP_FROM_DISPLAY_NAME` | `VISANION` | |
+| `SMTP_REPLY_TO` | empty | optional |
+| `SMTP_AUTH` | `false` | `true` |
+| `SMTP_USER`, `SMTP_PASSWORD` | empty | the provider's SMTP credentials (a secret) |
+| `SMTP_STARTTLS` | `false` | `true` on port 587 |
+| `SMTP_SSL` | `false` | `true` on port 465 |
+
+The values are read only when the realm is imported. For a realm that already exists, change them in the Keycloak
+console (**Realm settings → Email**, which also has **Test connection**) or recreate the realm. The links in the
+emails use Keycloak's public address, so in production Keycloak must run with `KC_HOSTNAME` set to its public URL.
+
+### Keycloak theme
+
+`keycloak/themes/visanion` is mounted into Keycloak (`/opt/keycloak/themes`) and set as the realm's login and email
+theme. It carries the frontend's colours and logo and the texts in `en`, `uz` and `ru`:
+
+- `email/`: the verification and password reset emails (HTML and plain text). Password reset goes through
+  Keycloak's `execute-actions-email`, so `executeActions.ftl` shows the reset wording when the only action is
+  `UPDATE_PASSWORD`.
+- `login/`: the pages the email links open. `info.ftl` takes its headings from the page's own language, because
+  Keycloak resolves the stock heading in the browser's language and the text in the user's.
+
+Keycloak writes the email and the pages in the user's `locale` attribute (set with the profile), otherwise in the
+realm default, English. Base Keycloak has no Uzbek texts, so `messages_uz.properties` also translates the stock
+messages these pages show. In `start-dev` Keycloak does not cache themes, so an edit shows on the next page load.
+For an existing realm set the theme in the console (**Realm settings → Themes**).
 
 ## Authentication
 
@@ -68,14 +107,17 @@ service account (`manage-users`, `view-users`, `query-users`, `view-realm`). Onl
 `Visanion.Modules.Users.Infrastructure/Identity` knows Keycloak's HTTP API.
 
 - `POST auth/register` creates the Keycloak user (the email is the username) and sends Keycloak's verification
-  email. `POST auth/login` returns Keycloak's access token (RS256, 15 minutes) and refresh token (30 days idle,
-  90 days at most).
+  email. The realm requires a verified email (`verifyEmail`): until the link is opened, `POST auth/login` answers
+  403 `Account.EmailNotVerified` (Keycloak refuses the password grant with "Account is not fully set up").
+  `POST auth/login` returns Keycloak's access token (RS256, 15 minutes) and refresh token (30 days idle, 90 days
+  at most).
 - `POST auth/refresh` rotates the refresh token. Keycloak revokes the refresh token on use; presenting an old one
   again ends the whole session.
 - `POST auth/logout` ends the Keycloak session. An access token stays valid until it expires.
 - `POST auth/forgot-password` asks Keycloak to email a reset link (`Identity:Keycloak:PasswordResetLinkMinutes`)
-  and always answers 200, so an email cannot be probed. `POST auth/verification-email` sends the signed-in user a
-  new verification link. Both links return to `Identity:Keycloak:EmailRedirectUrl`.
+  and always answers 200, so an email cannot be probed. `POST auth/verification-email` (public, `{ "email" }`)
+  sends a new verification link to an unverified account and, for the same reason, always answers 200. Both links
+  return to `Identity:Keycloak:EmailRedirectUrl`.
 - Five wrong passwords lock the account for fifteen minutes (Keycloak brute force detection). While locked, Keycloak
   answers like a wrong password, so the client sees `Account.InvalidCredentials`.
 - The `auth/*` endpoints are rate limited per IP (`RateLimiting:authentication`).
@@ -259,8 +301,8 @@ A `Voice` interview can be held as a real-time conversation on Gemini Live (`Int
 `LiveVoice`), like a phone call: the applicant speaks, the consul answers by voice, either side can interrupt, and both
 sides' words appear in the chat as they are spoken.
 
-- The browser opens a WebSocket to `GET interviews/{id}/live?access_token=<access token>` (browsers cannot send an
-  `Authorization` header on a WebSocket, so the token is read from the query for WebSocket requests only).
+- The browser first gets a socket ticket (`POST interviews/{id}/socket-tickets` with `{ "purpose": "LiveInterview" }`,
+  see "Socket tickets" below), then opens a WebSocket to `GET interviews/{id}/live?ticket=<ticket>`.
 - Browser → server: binary frames of raw 16-bit little-endian mono PCM at 16 kHz (about 100 ms each, at most 64 KB).
 - Server → browser: binary frames of the consul's voice, 16-bit little-endian mono PCM at 24 kHz, and text frames
   with a JSON `LiveInterviewEvent`: `Ready` (`turnId`), `ConsulText` / `ApplicantText` (live transcript pieces,
@@ -292,6 +334,72 @@ sides' words appear in the chat as they are spoken.
   (audio tokens are priced per second of audio).
 - This handler is the second exception to "save once per handler": it saves after every completed turn.
 
+### Socket tickets
+
+Browsers cannot send an `Authorization` header on a WebSocket, and a query string ends up in server, proxy and
+load-balancer logs, so the sockets take a short-lived, single-use ticket instead of the access token.
+
+- `POST interviews/{id}/socket-tickets` (Bearer header, `ai` rate limit), body `{ "purpose": "LiveInterview" |
+  "FeedbackDiscussion" }`, returns `{ "ticket": "...", "expiresOnUtc": "..." }`. It checks only that the interview
+  belongs to the caller (`Interview.NotFound` otherwise); the socket still runs its own checks and reports them as
+  `Error` frames. An unknown purpose is `SocketTicket.UnknownPurpose` (400).
+- The ticket is 256 random bits, base64url, opaque. `interviews.socket_tickets` keeps only its SHA-256 hash with the
+  user id, interview id, purpose and expiry; no personal data. Lifetime: `Interviews:SocketTicketSeconds` (60).
+- A socket request with `?ticket=` is authenticated by the `SocketTicket` scheme (Common's JWT bearer scheme forwards
+  WebSocket requests that carry a ticket to it). It deletes the ticket's row first and accepts it only if exactly
+  that one row was deleted, so a ticket works once even across concurrent requests and API instances; then it checks
+  the expiry, the interview in the route and the endpoint's purpose. Any failure is a 401 before the upgrade, with no
+  detail; a ticket presented for the wrong interview or purpose is burnt too. On success the socket runs as the
+  ticket's user with the `user` role.
+- The client gets a new ticket right before every connect and reconnect.
+- Expired tickets that were never used are deleted by a recurring job (`Interviews:SocketTicketPurgeCron`);
+  deleting an account or an interview deletes its tickets.
+- The `ticket` and `access_token` query values are replaced with `[REDACTED]` in every log event
+  (`SensitiveQueryRedactionEnricher`).
+- `?access_token=<access token>` is no longer accepted on WebSocket requests: `Authentication:AllowWebSocketAccessToken`
+  is `false` (also the default when the key is missing). It was a transition switch for clients that had not moved
+  to tickets yet and will be removed.
+
+### Talking through the feedback
+
+Once the latest report of a finished interview is `Ready`, the user can talk it through with the consul by voice,
+as with a person: "why did you count this answer as a mistake?", "what should I say instead?". It runs on Gemini
+Live like the live interview and works for text and voice interviews alike.
+
+- The browser first gets a socket ticket (`POST interviews/{id}/socket-tickets` with
+  `{ "purpose": "FeedbackDiscussion" }`, see "Socket tickets" below), then opens a WebSocket to
+  `GET interviews/{id}/feedback/discussion?ticket=<ticket>`. Audio frames
+  are the same as in the live interview. Text frames carry a JSON `FeedbackDiscussionEvent`: `Ready` (`reportId`),
+  `ConsulText` / `ApplicantText` (live transcript pieces), `Interrupted`, `ConsulTurnEnded`, `TimeUp`,
+  `SilenceTimeout`, `Error` (`errorCode`, `errorMessages`). `Ready` also carries `sessionsLeft` (after this one) and
+  `sessionMinutes`. The consul speaks first.
+- Before connecting the handler checks ownership (`Interview.NotFound`), that the latest report is `Ready`
+  (`Feedback.NotFound`, `Feedback.NotReady`), the allowance, the profile and AI-processing consent, and that an
+  active `FeedbackDiscussion` prompt exists for the visa type (`Feedback.DiscussionUnavailable`).
+- How many sessions an interview gets and how long each lasts follow the plan that paid for that interview, asked
+  from Billing through `IBillingService.GetFeedbackDiscussionAllowanceAsync`: the package terms copied into the
+  entitlement for a credit or a time pass, the trial limits for a trial interview, none for an uncovered one or one
+  Billing has not charged yet. No sessions at all is `Interview.FeedbackDiscussionNotIncluded`; all used is
+  `Interview.FeedbackDiscussionLimitReached`. `GET interviews/{id}/feedback` returns `discussionsLeft` and
+  `discussionMinutes`, so the client knows before connecting whether to offer a discussion. Sessions are counted on the interview
+  (`feedback_discussions_started`, a concurrency token) and a session counts once Gemini is connected, so a failed
+  connection costs nothing.
+- The prompt is the active `FeedbackDiscussion` prompt in Catalog, with the same placeholders as the feedback prompt.
+  The context goes in one user message as data: the applicant documents block, the `<transcript>` and
+  `<feedback_report overall_score="..." risk_level="..."><summary>…</summary><criterion name="..." score="...">…</criterion>
+  <answer_review turn="..." flagged="..."><assessment>…</assessment><better_answer>…</better_answer></answer_review></feedback_report>`,
+  everything escaped. The prompt must say that these blocks are data, that the consul explains the report and coaches
+  better answers only from facts in the profile, documents and transcript, never invents facts, never helps deceive an
+  officer and never gives a visa decision. `Interviews:Speech:LiveDiscussionInstruction` is added after the prompt
+  (how to speak); the interview tools and the interview session rules are not.
+- Nothing of the conversation is stored: no audio, no transcript. A session ends when the user closes the socket,
+  when its minutes are over (`TimeUp`), or when the user says nothing for `Interviews:FeedbackDiscussionSilenceSeconds`
+  (10) after the consul finished speaking (`SilenceTimeout`); the clock stops as soon as the user's speech is heard
+  or the consul speaks again. If Gemini drops the connection the client gets `Feedback.DiscussionEnded`;
+  reconnecting starts a fresh conversation and counts as a new session.
+- Usage is published with purpose `FeedbackDiscussion` and saved after every consul turn and when the session ends.
+  The endpoint uses the `ai` rate limit.
+
 Not built yet: mentor-led interviews.
 
 ## Billing module
@@ -303,7 +411,9 @@ There is no payment provider yet: an admin grants packages by hand.
   interviews for `validityDays`, at most `dailyInterviewLimit` per local calendar day). The price is a `long` in the
   currency's minor unit with an ISO 4217 code (`4900000` `UZS` is 49 000 so'm). Names are translated
   (`package_translations`, English required). A package starts inactive; only active packages are listed publicly.
-  Kind and code never change.
+  Kind and code never change. Each package also sets the feedback discussions it includes:
+  `feedbackDiscussionsPerInterview` (0-20, 0 means none) and `feedbackDiscussionMinutes` per session (1-10, required
+  when there are discussions; 10 is the Gemini Live connection limit).
 - Granting copies the package terms into an entitlement on the user's billing account
   (`billing_accounts` keyed by the user id, `entitlements`), so later package edits do not change what was granted.
 - Every user gets a few free things once: interviews (counted on the billing account), document uploads and
@@ -311,7 +421,8 @@ There is no payment provider yet: an admin grants packages by hand.
   single row of `billing.usage_limits` (seeded with 1 free interview, 1 free upload, 1 free check, 10 uploads and
   3 checks a day). Admins read and change them with `GET|PUT admin/billing/limits`
   (`trialInterviews`, `trialDocumentUploads`, `trialDocumentChecks`, `documentUploadsPerDay`,
-  `documentChecksPerDay`; 0 turns one off). A change applies at once and to existing users too, because each
+  `documentChecksPerDay`, `trialFeedbackDiscussionsPerInterview`, `trialFeedbackDiscussionMinutes`; 0 turns one off;
+  seeded with 1 discussion of 5 minutes). A change applies at once and to existing users too, because each
   user's use is counted and compared with the current number: raising free interviews from 1 to 2 gives everyone
   who used their one interview a second.
 - Billing consumes `InterviewFinishedIntegrationEvent`. An interview with no answer is free. Otherwise
@@ -320,6 +431,10 @@ There is no payment provider yet: an admin grants packages by hand.
   nothing left the charge is recorded as `Uncovered`. While a time pass is active, the trial and credits are kept.
 - The allowance (`GET interviews/allowance`, `GET billing/me`) follows the same order: with an active pass it is what
   is left of the pass today, otherwise the trial plus the credits. The admin view of a user counts the pass day in UTC.
+- `GetFeedbackDiscussionAllowanceQuery` (used by Interviews' adapter) answers how many feedback discussions an
+  interview gets and how long each is, from its `interview_charges` row: the entitlement's copied terms for a credit
+  or time pass, the current trial limits for a trial, nothing for an uncovered or uncharged interview. Entitlements
+  granted before these terms existed include no discussions.
 - Billing consumes `AiUsageRecordedIntegrationEvent` into `ai_usage_records` (keyed by the event id). The cost is
   stored in millionths of a US dollar (`cost_micro_usd`), because one model call costs a fraction of a cent. Prices
   per million tokens are in `Billing:ModelPrices`, keyed by model id prefix; the longest matching prefix wins. A model
@@ -350,7 +465,10 @@ upload or check whose analysis finally fails is given back.
 
 Documents belong to a visa (`countryCode`, `visaTypeCode`) because the prompts are per visa type. The `kind` is the
 code of a Catalog document type (`i20-form`, `sevis-fee`...), checked through the `ICatalogService` adapter at upload
-(`Document.KindUnknown`). A document keeps its code if the type is deleted later.
+(`Document.KindUnknown`). A document keeps its code if the type is deleted later. A type with
+`allowsMultipleFiles: false` takes one file per user and visa: a second upload is `Document.KindAlreadyUploaded` until
+the first is deleted; a file whose analysis failed does not count. A type with `allowsMultipleFiles: true` (an
+"IELTS / SAT / transcript" type, bank statements) takes any number of files.
 
 1. `POST documents` (multipart: `file`, `countryCode`, `visaTypeCode`, `kind`) accepts PDF, JPEG, PNG or WebP up to
    10 MB; the content must match the declared type. It needs an active `DocumentExtraction` prompt for the visa
@@ -467,15 +585,17 @@ A new country or visa type is a row here, never code.
   per locale (`uz`, `ru`, `en`). English is required and is shown when the requested locale is missing.
 - Document types are the documents a user can upload (I-20 form, SEVIS fee receipt, DS-160, IELTS...). Each has a
   code (`i20-form`: lowercase Latin letters, digits and hyphens, never changed), a category (`Main` or `Secondary`),
-  a sort order and names in `document_type_translations`. Admins manage them with
+  a sort order, `allowsMultipleFiles` (whether a user may upload several files of this type; `false` by default)
+  and names in `document_type_translations`. Admins manage them with
   `GET|POST admin/catalog/document-types` and `GET|PUT|DELETE admin/catalog/document-types/{id}`; a type that a visa
   type still requires cannot be deleted (`DocumentType.InUse`). `GET catalog/document-types?locale=` lists them for
   the upload form, ordered by category, sort order and code.
 - A visa type lists the codes of the documents it requires (`requiredDocumentTypes` on
   `POST|PUT admin/catalog/visa-types`; every code must exist). The public visa type list returns them as
-  `requiredDocuments` with the localized name and category; the web client blocks a practice interview until they are
+  `requiredDocuments` with the localized name, category and `allowsMultipleFiles`; the web client blocks a practice interview until they are
   all uploaded and read.
-- Prompts are versioned per purpose (`InterviewConsul`, `InterviewFeedback`, `DocumentExtraction`, `DocumentCheck`)
+- Prompts are versioned per purpose (`InterviewConsul`, `InterviewFeedback`, `DocumentExtraction`, `DocumentCheck`,
+  `FeedbackDiscussion`)
   and visa type.
   A new version starts as a draft and only a draft can be edited or deleted
   (`PUT|DELETE admin/catalog/prompt-versions/{id}`). Activating a version retires the active one for

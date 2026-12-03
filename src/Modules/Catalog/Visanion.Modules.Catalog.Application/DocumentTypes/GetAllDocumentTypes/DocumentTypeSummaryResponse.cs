@@ -8,4 +8,5 @@ public sealed record DocumentTypeSummaryResponse(
     string Name,
     DocumentCategory Category,
     int SortOrder,
+    bool AllowsMultipleFiles,
     DateTime UpdatedOnUtc);

@@ -24,7 +24,17 @@ public interface ILiveConsulSession : IAsyncDisposable
         CancellationToken cancellationToken = default);
 }
 
-public sealed record LiveConsulSetup(string SystemPrompt, IReadOnlyList<ModelMessage> History, bool ConsulSpeaksFirst);
+public sealed record LiveConsulSetup(
+    string SystemPrompt,
+    IReadOnlyList<ModelMessage> History,
+    bool ConsulSpeaksFirst,
+    LiveSessionKind Kind = LiveSessionKind.Interview);
+
+public enum LiveSessionKind
+{
+    Interview = 1,
+    FeedbackDiscussion = 2
+}
 
 public sealed record LiveConsulEvent(
     LiveConsulEventKind Kind,

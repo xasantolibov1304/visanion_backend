@@ -1,5 +1,6 @@
 namespace Visanion.Modules.Interviews.UnitTests;
 
+using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Options;
@@ -15,17 +16,20 @@ using Visanion.Modules.Interviews.Application.Abstractions.Data;
 using Visanion.Modules.Interviews.Application.Abstractions.Documents;
 using Visanion.Modules.Interviews.Application.Abstractions.Events;
 using Visanion.Modules.Interviews.Application.Abstractions.Users;
+using Visanion.Modules.Interviews.Application.FeedbackReports.DiscussMyFeedback;
 using Visanion.Modules.Interviews.Application.Interviews;
 using Visanion.Modules.Interviews.Application.Interviews.RunLiveInterview;
 using Visanion.Modules.Interviews.Application.Abstractions.Speech;
 using Visanion.Modules.Interviews.Domain.FeedbackReports;
 using Visanion.Modules.Interviews.Domain.Interviews;
+using Visanion.Modules.Interviews.Domain.SocketTickets;
 
 internal static class TestData
 {
     public static readonly DateTime StartedOnUtc = new(2026, 1, 1, 8, 0, 0, DateTimeKind.Utc);
     public static readonly Guid PromptVersionId = Guid.NewGuid();
     public static readonly Guid FeedbackPromptVersionId = Guid.NewGuid();
+    public static readonly Guid FeedbackDiscussionPromptVersionId = Guid.NewGuid();
 
     public static IOptions<InterviewOptions> Options(int maxTurns = 3, int minTurns = 1) =>
         Microsoft.Extensions.Options.Options.Create(new InterviewOptions
@@ -170,6 +174,16 @@ internal sealed class FakeCatalogService : ICatalogService
             ? new ConsulPrompt(TestData.FeedbackPromptVersionId, "Feedback in {{feedback_language}} for {{visa_type}}")
             : Result.Failure<ConsulPrompt>(Unavailable));
 
+    public bool HasFeedbackDiscussionPrompt { get; set; } = true;
+
+    public Task<Result<ConsulPrompt>> GetActiveFeedbackDiscussionPromptAsync(
+        string countryCode,
+        string visaTypeCode,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(HasFeedbackDiscussionPrompt
+            ? new ConsulPrompt(TestData.FeedbackDiscussionPromptVersionId, "Coach in {{feedback_language}} for {{visa_type}}")
+            : Result.Failure<ConsulPrompt>(Unavailable));
+
     public Task<Result<ConsulPrompt>> GetPromptAsync(Guid promptVersionId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Prompt());
 
@@ -196,6 +210,14 @@ internal sealed class FakeBillingService : IBillingService
 
     public Task<Result<InterviewAllowance>> GetInterviewAllowanceAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Result.Success(Allowance));
+
+    public FeedbackDiscussionAllowance DiscussionAllowance { get; set; } = new(2, 5);
+
+    public Task<Result<FeedbackDiscussionAllowance>> GetFeedbackDiscussionAllowanceAsync(
+        Guid userId,
+        Guid interviewId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Success(DiscussionAllowance));
 }
 
 internal sealed class FakeDocumentsService : IDocumentsService
@@ -263,6 +285,8 @@ internal sealed class FakeLiveConsul : ILiveConsul
 
     public bool IsAvailable { get; set; } = true;
 
+    public bool KeepsOpen { get; set; }
+
     public LiveConsulSetup? Setup { get; private set; }
 
     public List<byte[]> ReceivedAudio { get; } = [];
@@ -295,6 +319,11 @@ internal sealed class FakeLiveConsul : ILiveConsul
             {
                 await Task.Yield();
                 yield return liveEvent;
+            }
+
+            if (consul.KeepsOpen)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
             }
         }
 
@@ -351,6 +380,43 @@ internal sealed class FakeLiveInterviewChannel : ILiveInterviewChannel
     public Task SendEventAsync(LiveInterviewEvent liveEvent, CancellationToken cancellationToken = default)
     {
         Events.Add(liveEvent);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeFeedbackDiscussionChannel : IFeedbackDiscussionChannel
+{
+    public List<byte[]> ApplicantAudio { get; } = [];
+
+    public bool ApplicantLeaves { get; set; }
+
+    public List<FeedbackDiscussionEvent> Events { get; } = [];
+
+    public List<byte[]> ConsulAudio { get; } = [];
+
+    public async IAsyncEnumerable<byte[]> ReadApplicantAudioAsync(
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        foreach (var chunk in ApplicantAudio)
+        {
+            yield return chunk;
+        }
+
+        if (!ApplicantLeaves)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+    }
+
+    public Task SendConsulAudioAsync(byte[] pcm, CancellationToken cancellationToken = default)
+    {
+        ConsulAudio.Add(pcm);
+        return Task.CompletedTask;
+    }
+
+    public Task SendEventAsync(FeedbackDiscussionEvent discussionEvent, CancellationToken cancellationToken = default)
+    {
+        Events.Add(discussionEvent);
         return Task.CompletedTask;
     }
 }
@@ -412,5 +478,62 @@ internal sealed class FakeDbConnectionFactory(FakeUnitOfWork unitOfWork) : IDbCo
     {
         SaveCountWhenOpened = unitOfWork.SaveCount;
         throw new DatabaseReachedException();
+    }
+}
+
+internal sealed class FakeSocketTicketRepository : ISocketTicketRepository
+{
+    private readonly ConcurrentDictionary<Guid, SocketTicket> _tickets = new();
+    private TaskCompletionSource? _readersArrived;
+    private int _readersToAwait;
+
+    public IReadOnlyCollection<SocketTicket> Tickets => [.. _tickets.Values];
+
+    public void HoldReadsUntil(int readers)
+    {
+        _readersToAwait = readers;
+        _readersArrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    public async Task<SocketTicket?> GetByTokenHashAsync(string tokenHash, CancellationToken cancellationToken = default)
+    {
+        var ticket = _tickets.Values.SingleOrDefault(item => item.TokenHash == tokenHash);
+
+        if (_readersArrived is { } readersArrived)
+        {
+            if (Interlocked.Decrement(ref _readersToAwait) == 0)
+            {
+                readersArrived.SetResult();
+            }
+
+            await readersArrived.Task.WaitAsync(cancellationToken);
+        }
+
+        return ticket;
+    }
+
+    public void Insert(SocketTicket ticket) => _tickets[ticket.Id] = ticket;
+
+    public Task<bool> TryRemoveAsync(SocketTicket ticket, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_tickets.TryRemove(ticket.Id, out _));
+
+    public Task RemoveExpiredAsync(DateTime utcNow, CancellationToken cancellationToken = default)
+    {
+        foreach (var ticket in _tickets.Values.Where(item => item.ExpiresOnUtc <= utcNow))
+        {
+            _tickets.TryRemove(ticket.Id, out _);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        foreach (var ticket in _tickets.Values.Where(item => item.UserId == userId))
+        {
+            _tickets.TryRemove(ticket.Id, out _);
+        }
+
+        return Task.CompletedTask;
     }
 }

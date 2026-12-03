@@ -11,6 +11,8 @@ internal sealed class UsageLimitConfiguration : IEntityTypeConfiguration<UsageLi
     private const int DefaultTrialDocumentChecks = 1;
     private const int DefaultDocumentUploadsPerDay = 10;
     private const int DefaultDocumentChecksPerDay = 3;
+    private const int DefaultTrialFeedbackDiscussionsPerInterview = 1;
+    private const int DefaultTrialFeedbackDiscussionMinutes = 5;
 
     private static readonly DateTime SeededOnUtc = new(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
 
@@ -31,6 +33,8 @@ internal sealed class UsageLimitConfiguration : IEntityTypeConfiguration<UsageLi
             TrialDocumentChecks = DefaultTrialDocumentChecks,
             DocumentUploadsPerDay = DefaultDocumentUploadsPerDay,
             DocumentChecksPerDay = DefaultDocumentChecksPerDay,
+            TrialFeedbackDiscussionsPerInterview = DefaultTrialFeedbackDiscussionsPerInterview,
+            TrialFeedbackDiscussionMinutes = DefaultTrialFeedbackDiscussionMinutes,
             UpdatedOnUtc = SeededOnUtc
         });
     }

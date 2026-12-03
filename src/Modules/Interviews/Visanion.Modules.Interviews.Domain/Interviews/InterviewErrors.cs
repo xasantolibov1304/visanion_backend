@@ -106,6 +106,18 @@ public static class InterviewErrors
         uz: "Bu intervyu matn ko'rinishida o'tadi. Konsul bilan gaplashish uchun ovozli intervyu boshlang.",
         ru: "Это интервью проходит в текстовом виде. Начните голосовое интервью, чтобы говорить с консулом.");
 
+    public static readonly Error FeedbackDiscussionNotIncluded = Error.Conflict(
+        "Interview.FeedbackDiscussionNotIncluded",
+        en: "Talking through feedback with the consul is not included in the plan this interview was taken with.",
+        uz: "Bu intervyu o'tkazilgan tarifda fikr-mulohazani konsul bilan muhokama qilish yo'q.",
+        ru: "Тариф, по которому прошло это интервью, не включает обсуждение отзыва с консулом.");
+
+    public static readonly Error FeedbackDiscussionLimitReached = Error.Conflict(
+        "Interview.FeedbackDiscussionLimitReached",
+        en: "You have used all feedback discussions for this interview.",
+        uz: "Bu intervyu uchun fikr-mulohaza muhokamalarining barchasidan foydalanib bo'ldingiz.",
+        ru: "Вы использовали все обсуждения отзыва для этого интервью.");
+
     public static readonly Error LiveSessionEnded = Error.Failure(
         "Interview.LiveSessionEnded",
         en: "The voice connection ended. Reconnect to continue the interview where you left off.",

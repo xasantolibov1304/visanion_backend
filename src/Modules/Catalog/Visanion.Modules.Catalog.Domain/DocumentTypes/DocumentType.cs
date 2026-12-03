@@ -10,6 +10,7 @@ public sealed class DocumentType
     public string Code { get; set; } = string.Empty;
     public DocumentCategory Category { get; set; }
     public int SortOrder { get; set; }
+    public bool AllowsMultipleFiles { get; set; }
     public IReadOnlyCollection<DocumentTypeTranslation> Names => _names;
     public DateTime CreatedOnUtc { get; set; }
     public DateTime UpdatedOnUtc { get; set; }
@@ -18,6 +19,7 @@ public sealed class DocumentType
         string code,
         DocumentCategory category,
         int sortOrder,
+        bool allowsMultipleFiles,
         IReadOnlyDictionary<string, string> names,
         DateTime utcNow)
     {
@@ -28,7 +30,7 @@ public sealed class DocumentType
             CreatedOnUtc = utcNow
         };
 
-        documentType.Change(category, sortOrder, names, utcNow);
+        documentType.Change(category, sortOrder, allowsMultipleFiles, names, utcNow);
 
         return documentType;
     }
@@ -36,11 +38,13 @@ public sealed class DocumentType
     public void Change(
         DocumentCategory category,
         int sortOrder,
+        bool allowsMultipleFiles,
         IReadOnlyDictionary<string, string> names,
         DateTime utcNow)
     {
         Category = category;
         SortOrder = sortOrder;
+        AllowsMultipleFiles = allowsMultipleFiles;
 
         _names.RemoveAll(translation => !names.ContainsKey(translation.Locale));
 

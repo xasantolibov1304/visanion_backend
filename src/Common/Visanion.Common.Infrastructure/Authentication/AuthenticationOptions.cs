@@ -11,4 +11,6 @@ public sealed class AuthenticationOptions
     public string Audience { get; init; } = string.Empty;
 
     public bool RequireHttpsMetadata { get; init; } = true;
+
+    public bool AllowWebSocketAccessToken { get; init; }
 }

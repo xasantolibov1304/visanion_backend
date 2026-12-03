@@ -11,7 +11,9 @@ public sealed record UpdateUsageLimitsCommand(
     int TrialDocumentUploads,
     int TrialDocumentChecks,
     int DocumentUploadsPerDay,
-    int DocumentChecksPerDay) : ICommand;
+    int DocumentChecksPerDay,
+    int TrialFeedbackDiscussionsPerInterview,
+    int TrialFeedbackDiscussionMinutes) : ICommand;
 
 internal sealed class UpdateUsageLimitsCommandHandler(
     IUnitOfWork unitOfWork,
@@ -28,6 +30,8 @@ internal sealed class UpdateUsageLimitsCommandHandler(
             request.TrialDocumentChecks,
             request.DocumentUploadsPerDay,
             request.DocumentChecksPerDay,
+            request.TrialFeedbackDiscussionsPerInterview,
+            request.TrialFeedbackDiscussionMinutes,
             dateTimeProvider.UtcNow);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

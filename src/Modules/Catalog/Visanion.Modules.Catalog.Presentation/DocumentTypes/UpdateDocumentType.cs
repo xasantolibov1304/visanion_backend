@@ -23,7 +23,12 @@ internal sealed class UpdateDocumentType : IEndpoint
             CancellationToken cancellationToken) =>
         {
             var result = await sender.Send(
-                new UpdateDocumentTypeCommand(id, request.Category, request.SortOrder, request.Names),
+                new UpdateDocumentTypeCommand(
+                    id,
+                    request.Category,
+                    request.SortOrder,
+                    request.AllowsMultipleFiles,
+                    request.Names),
                 cancellationToken);
 
             return result.ToResponse();

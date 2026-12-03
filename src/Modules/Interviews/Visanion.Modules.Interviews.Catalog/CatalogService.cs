@@ -22,6 +22,12 @@ public sealed class CatalogService(ISender sender) : ICatalogService
         CancellationToken cancellationToken = default) =>
         GetActivePromptAsync(PromptPurpose.InterviewFeedback, countryCode, visaTypeCode, cancellationToken);
 
+    public Task<Result<ConsulPrompt>> GetActiveFeedbackDiscussionPromptAsync(
+        string countryCode,
+        string visaTypeCode,
+        CancellationToken cancellationToken = default) =>
+        GetActivePromptAsync(PromptPurpose.FeedbackDiscussion, countryCode, visaTypeCode, cancellationToken);
+
     public async Task<Result<ConsulPrompt>> GetPromptAsync(Guid promptVersionId, CancellationToken cancellationToken = default)
     {
         var prompt = await sender.Send(new GetPromptVersionQuery(promptVersionId), cancellationToken);

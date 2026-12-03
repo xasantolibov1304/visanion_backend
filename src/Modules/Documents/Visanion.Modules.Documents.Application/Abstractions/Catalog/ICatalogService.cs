@@ -9,7 +9,7 @@ public interface ICatalogService
         string visaTypeCode,
         CancellationToken cancellationToken = default);
 
-    Task<Result<string>> GetDocumentTypeNameAsync(string code, CancellationToken cancellationToken = default);
+    Task<Result<DocumentTypeTerms>> GetDocumentTypeAsync(string code, CancellationToken cancellationToken = default);
 
     Task<Result<DocumentPrompt>> GetActiveCheckPromptAsync(
         string countryCode,
@@ -18,3 +18,5 @@ public interface ICatalogService
 }
 
 public sealed record DocumentPrompt(Guid Id, string Text);
+
+public sealed record DocumentTypeTerms(string Name, bool AllowsMultipleFiles);

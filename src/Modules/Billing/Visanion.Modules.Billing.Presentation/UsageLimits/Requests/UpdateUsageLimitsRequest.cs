@@ -7,4 +7,6 @@ internal sealed record UpdateUsageLimitsRequest
     public int TrialDocumentChecks { get; init; }
     public int DocumentUploadsPerDay { get; init; }
     public int DocumentChecksPerDay { get; init; }
+    public int TrialFeedbackDiscussionsPerInterview { get; init; }
+    public int TrialFeedbackDiscussionMinutes { get; init; }
 }

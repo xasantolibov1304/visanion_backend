@@ -22,6 +22,12 @@ public sealed class InterviewOptions
 
     public int LiveSessionMaxMinutes { get; init; } = 10;
 
+    public int FeedbackDiscussionSilenceSeconds { get; init; } = 10;
+
+    public int SocketTicketSeconds { get; init; } = 60;
+
+    public string SocketTicketPurgeCron { get; init; } = "*/15 * * * *";
+
     public int WarningLimit(ConductViolation violation) =>
         violation switch
         {

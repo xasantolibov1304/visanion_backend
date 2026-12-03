@@ -12,6 +12,8 @@ public sealed class Entitlement
     public int? CreditsTotal { get; set; }
     public int CreditsUsed { get; set; }
     public int? DailyInterviewLimit { get; set; }
+    public int FeedbackDiscussionsPerInterview { get; set; }
+    public int FeedbackDiscussionMinutes { get; set; }
     public Guid? GrantedByUserId { get; set; }
     public DateTime GrantedOnUtc { get; set; }
     public DateTime ExpiresOnUtc { get; set; }
@@ -33,6 +35,8 @@ public sealed class Entitlement
             Source = source,
             CreditsTotal = package.InterviewCredits,
             DailyInterviewLimit = package.DailyInterviewLimit,
+            FeedbackDiscussionsPerInterview = package.FeedbackDiscussionsPerInterview,
+            FeedbackDiscussionMinutes = package.FeedbackDiscussionMinutes,
             GrantedByUserId = grantedByUserId,
             GrantedOnUtc = utcNow,
             ExpiresOnUtc = utcNow.AddDays(package.ValidityDays)

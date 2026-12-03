@@ -22,7 +22,12 @@ internal sealed class CreateDocumentType : IEndpoint
             CancellationToken cancellationToken) =>
         {
             var result = await sender.Send(
-                new CreateDocumentTypeCommand(request.Code, request.Category, request.SortOrder, request.Names),
+                new CreateDocumentTypeCommand(
+                    request.Code,
+                    request.Category,
+                    request.SortOrder,
+                    request.AllowsMultipleFiles,
+                    request.Names),
                 cancellationToken);
 
             return result.ToResponse();

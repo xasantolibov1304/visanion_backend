@@ -19,6 +19,7 @@ internal sealed class GetDocumentTypeQueryHandler(IDbConnectionFactory dbConnect
             t.code AS {nameof(DocumentTypeDetailsResponse.Code)},
             t.category AS {nameof(DocumentTypeDetailsResponse.Category)},
             t.sort_order AS {nameof(DocumentTypeDetailsResponse.SortOrder)},
+            t.allows_multiple_files AS {nameof(DocumentTypeDetailsResponse.AllowsMultipleFiles)},
             t.created_on_utc AS {nameof(DocumentTypeDetailsResponse.CreatedOnUtc)},
             t.updated_on_utc AS {nameof(DocumentTypeDetailsResponse.UpdatedOnUtc)}
         FROM catalog.document_types t

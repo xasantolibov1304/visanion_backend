@@ -22,6 +22,8 @@ public interface IIdentityProviderClient
 
     Task<Result> SendVerificationEmailAsync(Guid userId, CancellationToken cancellationToken = default);
 
+    Task<Result> ResendVerificationEmailAsync(string email, CancellationToken cancellationToken = default);
+
     Task<Result> SendPasswordResetEmailAsync(string email, CancellationToken cancellationToken = default);
 
     Task<Result<IdentitySignInStatus>> GetSignInStatusAsync(Guid userId, CancellationToken cancellationToken = default);

@@ -29,6 +29,8 @@ public sealed class FeedbackReport
 
     public bool IsPending => Status == FeedbackStatus.Pending;
 
+    public bool IsReady => Status == FeedbackStatus.Ready;
+
     public static FeedbackReport Request(Interview interview, DateTime utcNow, Guid? requestedByUserId = null) =>
         new()
         {

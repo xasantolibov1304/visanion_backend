@@ -15,6 +15,7 @@ internal sealed partial class KeycloakSessions(
 {
     private const string InvalidGrant = "invalid_grant";
     private const string DisabledAccountMarker = "disabled";
+    private const string PendingRequiredActionMarker = "not fully set up";
 
     public async Task<Result<IdentityTokens>> SignInAsync(string email, string password, CancellationToken cancellationToken)
     {
@@ -31,9 +32,7 @@ internal sealed partial class KeycloakSessions(
             return Result.Failure<IdentityTokens>(AccountErrors.IdentityUnavailable);
         }
 
-        return error.Description?.Contains(DisabledAccountMarker, StringComparison.OrdinalIgnoreCase) == true
-            ? Result.Failure<IdentityTokens>(AccountErrors.LockedOut)
-            : Result.Failure<IdentityTokens>(AccountErrors.InvalidCredentials);
+        return Result.Failure<IdentityTokens>(SignInError(error.Description));
     }
 
     public async Task<Result<IdentityTokens>> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
@@ -64,6 +63,19 @@ internal sealed partial class KeycloakSessions(
         LogUnexpectedStatus(logger, (int)response.StatusCode);
         return Result.Failure(AccountErrors.IdentityUnavailable);
     }
+
+    private static Error SignInError(string? description)
+    {
+        if (Mentions(description, PendingRequiredActionMarker))
+        {
+            return AccountErrors.EmailNotVerified;
+        }
+
+        return Mentions(description, DisabledAccountMarker) ? AccountErrors.LockedOut : AccountErrors.InvalidCredentials;
+    }
+
+    private static bool Mentions(string? description, string marker) =>
+        description?.Contains(marker, StringComparison.OrdinalIgnoreCase) == true;
 
     private static bool IsInvalidGrant(HttpResponseMessage response, KeycloakErrorResponse error) =>
         response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized
