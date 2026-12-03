@@ -9,4 +9,5 @@ public sealed record AdminUserSummaryResponse(
     string? CountryCode,
     string? PreferredLocale,
     string[] Roles,
+    bool IsSubscriber,
     DateTime? CreatedOnUtc);

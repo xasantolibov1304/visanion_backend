@@ -30,7 +30,7 @@ internal sealed class GetUsers : IEndpoint
                     request.Rows ?? DefaultRows,
                     request.SortField ?? DefaultSortField,
                     request.SortOrder ?? Descending),
-                new AdminUserFilter(request.Search, request.Role));
+                new AdminUserFilter(request.Search, request.Role, request.IsSubscriber));
 
             return await sender.Send(query, cancellationToken);
         })

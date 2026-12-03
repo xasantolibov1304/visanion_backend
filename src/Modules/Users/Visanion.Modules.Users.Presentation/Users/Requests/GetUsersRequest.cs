@@ -9,4 +9,5 @@ internal sealed record GetUsersRequest
 
     public string? Search { get; init; }
     public string? Role { get; init; }
+    public bool? IsSubscriber { get; init; }
 }

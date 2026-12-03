@@ -4,12 +4,15 @@ using Dapper;
 using Visanion.Common.Application.Data;
 using Visanion.Common.Application.Messaging;
 using Visanion.Common.Application.Paging;
+using Visanion.Modules.Users.Application.Abstractions.Billing;
 
 public sealed record GetUsersQuery(
     PagingRequest<AdminUserSummaryResponse> Paging,
     AdminUserFilter? Filter = null) : IPagedListQuery<AdminUserSummaryResponse>;
 
-internal sealed class GetUsersQueryHandler(IDbConnectionFactory dbConnectionFactory)
+internal sealed class GetUsersQueryHandler(
+    IDbConnectionFactory dbConnectionFactory,
+    IBillingService billingService)
     : IPagedListQueryHandler<GetUsersQuery, AdminUserSummaryResponse>
 {
     private const string UsersSql =
@@ -25,6 +28,7 @@ internal sealed class GetUsersQueryHandler(IDbConnectionFactory dbConnectionFact
             COALESCE(
                 (SELECT array_agg(r.role ORDER BY r.role) FROM users.user_roles r WHERE r.user_id = a.id),
                 ARRAY[]::text[]) AS roles,
+            a.id = ANY(@SubscriberIds) AS is_subscriber,
             a.created_on_utc
         FROM users.accounts a
         LEFT JOIN users.users u ON u.id = a.id
@@ -37,6 +41,7 @@ internal sealed class GetUsersQueryHandler(IDbConnectionFactory dbConnectionFact
                OR x.first_name ILIKE @Search
                OR x.last_name ILIKE @Search)
           AND (@Role::text IS NULL OR @Role = ANY(x.roles))
+          AND (@IsSubscriber::boolean IS NULL OR x.is_subscriber = @IsSubscriber)
         """;
 
     private const string CountSql = $"SELECT COUNT(*) FROM ({UsersSql}) x {WhereSql}";
@@ -45,10 +50,14 @@ internal sealed class GetUsersQueryHandler(IDbConnectionFactory dbConnectionFact
     {
         var filter = request.Filter ?? AdminUserFilter.None;
 
+        var subscriberIds = await billingService.GetSubscriberIdsAsync(cancellationToken);
+
         var parameters = new
         {
             Search = LikePatterns.Contains(filter.Search),
             Role = string.IsNullOrWhiteSpace(filter.Role) ? null : filter.Role.Trim(),
+            SubscriberIds = subscriberIds.ToArray(),
+            filter.IsSubscriber,
             Offset = request.Paging.First,
             PageSize = request.Paging.Rows
         };
@@ -75,6 +84,7 @@ internal sealed class GetUsersQueryHandler(IDbConnectionFactory dbConnectionFact
             x.country_code AS {nameof(AdminUserRow.CountryCode)},
             x.preferred_locale AS {nameof(AdminUserRow.PreferredLocale)},
             x.roles AS {nameof(AdminUserRow.Roles)},
+            x.is_subscriber AS {nameof(AdminUserRow.IsSubscriber)},
             x.created_on_utc AS {nameof(AdminUserRow.CreatedOnUtc)}
         FROM ({UsersSql}) x
         {WhereSql}
@@ -100,9 +110,11 @@ internal sealed class GetUsersQueryHandler(IDbConnectionFactory dbConnectionFact
 
         public string[] Roles { get; init; } = [];
 
+        public bool IsSubscriber { get; init; }
+
         public DateTime? CreatedOnUtc { get; init; }
 
         public AdminUserSummaryResponse ToResponse() =>
-            new(Id, Email, EmailConfirmed, FirstName, LastName, CountryCode, PreferredLocale, Roles, CreatedOnUtc);
+            new(Id, Email, EmailConfirmed, FirstName, LastName, CountryCode, PreferredLocale, Roles, IsSubscriber, CreatedOnUtc);
     }
 }
