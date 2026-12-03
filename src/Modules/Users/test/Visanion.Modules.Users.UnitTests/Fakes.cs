@@ -109,6 +109,8 @@ internal sealed class FakeIdentityProviderClient(FakeUnitOfWork unitOfWork) : II
 
     public List<string> PasswordResetEmails { get; } = [];
 
+    public List<string> ResentVerificationEmails { get; } = [];
+
     public List<string> SignedOutTokens { get; } = [];
 
     public int SaveCountAtFirstChange { get; private set; } = -1;
@@ -146,6 +148,12 @@ internal sealed class FakeIdentityProviderClient(FakeUnitOfWork unitOfWork) : II
     public Task<Result> SendVerificationEmailAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         VerificationEmails.Add(userId);
+        return Task.FromResult(Failure ?? Result.Success());
+    }
+
+    public Task<Result> ResendVerificationEmailAsync(string email, CancellationToken cancellationToken = default)
+    {
+        ResentVerificationEmails.Add(email);
         return Task.FromResult(Failure ?? Result.Success());
     }
 

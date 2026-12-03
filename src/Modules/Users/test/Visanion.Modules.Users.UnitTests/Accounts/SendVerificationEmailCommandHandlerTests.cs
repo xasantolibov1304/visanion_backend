@@ -1,46 +1,37 @@
 namespace Visanion.Modules.Users.UnitTests.Accounts;
 
+using Visanion.Common.Domain;
 using Visanion.Modules.Users.Application.Accounts.SendVerificationEmail;
 using Visanion.Modules.Users.Domain.Accounts;
 
 public class SendVerificationEmailCommandHandlerTests
 {
-    private readonly FakeAccountRepository _accounts = new();
     private readonly FakeIdentityProviderClient _identity = new(new FakeUnitOfWork());
-    private readonly FakeCurrentUser _currentUser = new();
 
     [Fact]
-    public async Task Handle_SendsTheEmailToTheSignedInUser()
+    public async Task Handle_AsksKeycloakToResendTheEmailToTheNormalizedAddress()
     {
-        _accounts.Add(_currentUser.UserId);
-
-        var result = await Handler().Handle(new SendVerificationEmailCommand(), default);
+        var result = await Handler().Handle(new SendVerificationEmailCommand(" Aziz@Example.com "), default);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal([_currentUser.UserId], _identity.VerificationEmails);
+        Assert.Equal(["aziz@example.com"], _identity.ResentVerificationEmails);
     }
 
     [Fact]
-    public async Task Handle_WhenTheEmailIsAlreadyVerified_ReportsIt()
+    public async Task Handle_WhenSendingFails_StillSucceedsSoTheEmailCannotBeProbed()
     {
-        _accounts.Add(_currentUser.UserId, emailVerified: true);
+        _identity.Failure = Result.Failure(AccountErrors.IdentityUnavailable);
 
-        var result = await Handler().Handle(new SendVerificationEmailCommand(), default);
+        var result = await Handler().Handle(new SendVerificationEmailCommand("aziz@example.com"), default);
 
-        Assert.Equal(AccountErrors.EmailAlreadyVerified, result.Error);
-        Assert.Empty(_identity.VerificationEmails);
+        Assert.True(result.IsSuccess);
     }
 
-    [Fact]
-    public async Task Handle_WhenOnlyAnotherUserHasAnAccount_ReportsNotFound()
-    {
-        _accounts.Add(Guid.NewGuid());
+    [Theory]
+    [InlineData("")]
+    [InlineData("not-an-email")]
+    public void Validator_RejectsInvalidEmail(string email) =>
+        Assert.False(new SendVerificationEmailCommandValidator().Validate(new SendVerificationEmailCommand(email)).IsValid);
 
-        var result = await Handler().Handle(new SendVerificationEmailCommand(), default);
-
-        Assert.Equal(AccountErrors.NotFound, result.Error);
-        Assert.Empty(_identity.VerificationEmails);
-    }
-
-    private SendVerificationEmailCommandHandler Handler() => new(_identity, _accounts, _currentUser);
+    private SendVerificationEmailCommandHandler Handler() => new(_identity);
 }

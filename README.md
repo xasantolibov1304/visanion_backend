@@ -35,7 +35,7 @@ Keycloak imports `keycloak/realms/visanion-realm.json`, which also creates a loc
 `admin@visanion.local` / `visanion-admin`. The import runs only while the realm does not exist; to apply a
 changed realm file locally, drop and recreate the `visanion_keycloak` database and restart Keycloak.
 
-To try the API in Swagger: `POST auth/register`, then `POST auth/login`, copy `data.accessToken` into
+To try the API in Swagger: `POST auth/register`, open the verification link from Mailpit, then `POST auth/login`, copy `data.accessToken` into
 **Authorize**, then `POST users/me` to create the profile.
 
 Add a migration:
@@ -107,14 +107,17 @@ service account (`manage-users`, `view-users`, `query-users`, `view-realm`). Onl
 `Visanion.Modules.Users.Infrastructure/Identity` knows Keycloak's HTTP API.
 
 - `POST auth/register` creates the Keycloak user (the email is the username) and sends Keycloak's verification
-  email. `POST auth/login` returns Keycloak's access token (RS256, 15 minutes) and refresh token (30 days idle,
-  90 days at most).
+  email. The realm requires a verified email (`verifyEmail`): until the link is opened, `POST auth/login` answers
+  403 `Account.EmailNotVerified` (Keycloak refuses the password grant with "Account is not fully set up").
+  `POST auth/login` returns Keycloak's access token (RS256, 15 minutes) and refresh token (30 days idle, 90 days
+  at most).
 - `POST auth/refresh` rotates the refresh token. Keycloak revokes the refresh token on use; presenting an old one
   again ends the whole session.
 - `POST auth/logout` ends the Keycloak session. An access token stays valid until it expires.
 - `POST auth/forgot-password` asks Keycloak to email a reset link (`Identity:Keycloak:PasswordResetLinkMinutes`)
-  and always answers 200, so an email cannot be probed. `POST auth/verification-email` sends the signed-in user a
-  new verification link. Both links return to `Identity:Keycloak:EmailRedirectUrl`.
+  and always answers 200, so an email cannot be probed. `POST auth/verification-email` (public, `{ "email" }`)
+  sends a new verification link to an unverified account and, for the same reason, always answers 200. Both links
+  return to `Identity:Keycloak:EmailRedirectUrl`.
 - Five wrong passwords lock the account for fifteen minutes (Keycloak brute force detection). While locked, Keycloak
   answers like a wrong password, so the client sees `Account.InvalidCredentials`.
 - The `auth/*` endpoints are rate limited per IP (`RateLimiting:authentication`).

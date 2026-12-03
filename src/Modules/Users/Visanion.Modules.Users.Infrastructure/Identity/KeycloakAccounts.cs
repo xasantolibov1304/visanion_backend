@@ -118,24 +118,31 @@ internal sealed partial class KeycloakAccounts(
         return EmailSent(response);
     }
 
-    public async Task<Result> SendPasswordResetEmailAsync(string email, CancellationToken cancellationToken)
+    public async Task<Result> ResendVerificationEmailAsync(string email, CancellationToken cancellationToken)
     {
-        Guid? userId;
-        using (var found = await adminApi.SendAsync(
-                   HttpMethod.Get,
-                   $"{UsersPath}?email={Uri.EscapeDataString(email)}&exact=true&briefRepresentation=true",
-                   cancellationToken))
+        var found = await FindByEmailAsync(email, cancellationToken);
+        if (found.IsFailure)
         {
-            if (!found.IsSuccessStatusCode)
-            {
-                return Unexpected(found);
-            }
-
-            var users = (await KeycloakHttp.ReadJsonAsync(found, cancellationToken))?.AsArray() ?? [];
-            userId = users.Count == 0 ? null : Guid.Parse(users[0]!["id"]!.GetValue<string>());
+            return found;
         }
 
-        if (userId is null)
+        if (found.Data is not { EmailVerified: false } user)
+        {
+            return Result.Success();
+        }
+
+        return await SendVerificationEmailAsync(user.Id, cancellationToken);
+    }
+
+    public async Task<Result> SendPasswordResetEmailAsync(string email, CancellationToken cancellationToken)
+    {
+        var found = await FindByEmailAsync(email, cancellationToken);
+        if (found.IsFailure)
+        {
+            return found;
+        }
+
+        if (found.Data is not { } user)
         {
             return Result.Success();
         }
@@ -144,7 +151,7 @@ internal sealed partial class KeycloakAccounts(
 
         using var response = await adminApi.SendAsync(
             HttpMethod.Put,
-            $"{UserPath(userId.Value)}/execute-actions-email{EmailLinkQuery()}&lifespan={lifespanSeconds}",
+            $"{UserPath(user.Id)}/execute-actions-email{EmailLinkQuery()}&lifespan={lifespanSeconds}",
             cancellationToken,
             KeycloakHttp.Json(new JsonArray(UpdatePasswordAction)));
 
@@ -183,6 +190,31 @@ internal sealed partial class KeycloakAccounts(
     }
 
     private static string UserPath(Guid userId) => $"{UsersPath}/{userId}";
+
+    private async Task<Result<KeycloakUserMatch?>> FindByEmailAsync(string email, CancellationToken cancellationToken)
+    {
+        using var response = await adminApi.SendAsync(
+            HttpMethod.Get,
+            $"{UsersPath}?email={Uri.EscapeDataString(email)}&exact=true&briefRepresentation=true",
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            return Unexpected<KeycloakUserMatch?>(response);
+        }
+
+        var users = (await KeycloakHttp.ReadJsonAsync(response, cancellationToken))?.AsArray() ?? [];
+        if (users.Count == 0)
+        {
+            return Result.Success<KeycloakUserMatch?>(null);
+        }
+
+        var user = users[0]!;
+
+        return Result.Success<KeycloakUserMatch?>(new KeycloakUserMatch(
+            Guid.Parse(user["id"]!.GetValue<string>()),
+            user["emailVerified"]?.GetValue<bool>() ?? false));
+    }
 
     private static Guid? CreatedId(HttpResponseMessage response) =>
         Guid.TryParse(response.Headers.Location?.Segments[^1], out var id) ? id : null;

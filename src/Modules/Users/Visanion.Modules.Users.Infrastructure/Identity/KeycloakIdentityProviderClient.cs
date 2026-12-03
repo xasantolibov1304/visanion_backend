@@ -38,6 +38,9 @@ internal sealed partial class KeycloakIdentityProviderClient(
     public Task<Result> SendVerificationEmailAsync(Guid userId, CancellationToken cancellationToken = default) =>
         GuardAsync(() => accounts.SendVerificationEmailAsync(userId, cancellationToken), cancellationToken);
 
+    public Task<Result> ResendVerificationEmailAsync(string email, CancellationToken cancellationToken = default) =>
+        GuardAsync(() => accounts.ResendVerificationEmailAsync(email, cancellationToken), cancellationToken);
+
     public Task<Result> SendPasswordResetEmailAsync(string email, CancellationToken cancellationToken = default) =>
         GuardAsync(() => accounts.SendPasswordResetEmailAsync(email, cancellationToken), cancellationToken);
 

@@ -40,11 +40,11 @@ public static class AccountErrors
         uz: "Juda ko'p noto'g'ri urinish bo'ldi. Bir necha daqiqadan keyin qayta urinib ko'ring.",
         ru: "Слишком много неудачных попыток. Повторите через несколько минут.");
 
-    public static readonly Error EmailAlreadyVerified = Error.Conflict(
-        "Account.EmailAlreadyVerified",
-        en: "Your email address is already confirmed.",
-        uz: "Email manzilingiz allaqachon tasdiqlangan.",
-        ru: "Ваш адрес электронной почты уже подтверждён.");
+    public static readonly Error EmailNotVerified = Error.Forbidden(
+        "Account.EmailNotVerified",
+        en: "Confirm your email address to sign in. We sent you a link when you registered.",
+        uz: "Kirish uchun email manzilingizni tasdiqlang. Ro'yxatdan o'tganingizda sizga havola yuborganmiz.",
+        ru: "Подтвердите адрес электронной почты, чтобы войти. Мы отправили вам ссылку при регистрации.");
 
     public static readonly Error IdentityUnavailable = Error.Failure(
         "Account.IdentityUnavailable",
