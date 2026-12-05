@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/.env
+**/*.user
+.git/
+.idea/
+.vs/
+.vscode/
+deploy/
+keycloak/
+test/
+**/.DS_Store
