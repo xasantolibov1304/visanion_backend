@@ -1,0 +1,131 @@
+name: visanion
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_DB: visanion
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d visanion && psql -U $${POSTGRES_USER} -d visanion_keycloak -c 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.0
+    restart: unless-stopped
+    logging: *logging
+    command: start --import-realm
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?set KEYCLOAK_ADMIN_USERNAME in .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
+      JAVA_OPTS_KC_HEAP: -Xms256m -Xmx${KEYCLOAK_MAX_HEAP:-512m}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/visanion_keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      KC_HOSTNAME: https://${KEYCLOAK_HOST:?set KEYCLOAK_HOST in .env}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KEYCLOAK_API_CLIENT_SECRET: ${KEYCLOAK_API_CLIENT_SECRET:?set KEYCLOAK_API_CLIENT_SECRET in .env}
+      FRONTEND_PUBLIC_URL: ${FRONTEND_PUBLIC_URL:?set FRONTEND_PUBLIC_URL in .env}
+      VISANION_ADMIN_PASSWORD: ${VISANION_ADMIN_PASSWORD:?set VISANION_ADMIN_PASSWORD in .env}
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST in .env}
+      SMTP_PORT: ${SMTP_PORT:?set SMTP_PORT in .env}
+      SMTP_FROM: ${SMTP_FROM:?set SMTP_FROM in .env}
+      SMTP_FROM_DISPLAY_NAME: ${SMTP_FROM_DISPLAY_NAME:-VISANION}
+      SMTP_REPLY_TO: ${SMTP_REPLY_TO:-}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SSL: ${SMTP_SSL:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+    volumes:
+      - ../keycloak/realms:/opt/keycloak/data/import:ro
+      - ../keycloak/themes:/opt/keycloak/themes:ro
+
+  storage:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      RUSTFS_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?set STORAGE_ACCESS_KEY in .env}
+      RUSTFS_SECRET_KEY: ${STORAGE_SECRET_KEY:?set STORAGE_SECRET_KEY in .env}
+      RUSTFS_CONSOLE_ENABLE: "false"
+    volumes:
+      - storage-data:/data
+
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: visanion-api
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      storage:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      Database__ApplyMigrationsOnStartup: "true"
+      ConnectionStrings__Database: Host=postgres;Port=5432;Database=visanion;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      Authentication__Authority: https://${KEYCLOAK_HOST}/realms/visanion
+      Identity__Keycloak__BaseUrl: https://${KEYCLOAK_HOST}/
+      Identity__Keycloak__ClientSecret: ${KEYCLOAK_API_CLIENT_SECRET}
+      Identity__Keycloak__EmailRedirectUrl: ${FRONTEND_PUBLIC_URL}/login
+      Storage__ServiceUrl: https://${STORAGE_HOST:?set STORAGE_HOST in .env}
+      Storage__AccessKey: ${STORAGE_ACCESS_KEY}
+      Storage__SecretKey: ${STORAGE_SECRET_KEY}
+      Storage__Bucket: visanion-documents
+      Ai__Provider: ${AI_PROVIDER:-}
+      Ai__Anthropic__ApiKey: ${ANTHROPIC_API_KEY:-}
+      Ai__Gemini__ApiKey: ${GEMINI_API_KEY:-}
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      - api
+      - keycloak
+      - storage
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      API_HOST: ${API_HOST:?set API_HOST in .env}
+      KEYCLOAK_HOST: ${KEYCLOAK_HOST}
+      STORAGE_HOST: ${STORAGE_HOST}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  postgres-data:
+  storage-data:
+  caddy-data:
+  caddy-config:

@@ -98,6 +98,47 @@ realm default, English. Base Keycloak has no Uzbek texts, so `messages_uz.proper
 messages these pages show. In `start-dev` Keycloak does not cache themes, so an edit shows on the next page load.
 For an existing realm set the theme in the console (**Realm settings → Themes**).
 
+## Production deployment
+
+`deploy/` runs the whole backend on one server with Docker Compose: PostgreSQL, Keycloak, RustFS, the API (built
+from the root `Dockerfile`) and Caddy, which is the only container with open ports (80, 443) and gets the HTTPS
+certificates. It serves three host names, all pointing at the server's IP:
+
+| Variable | Serves |
+|---|---|
+| `API_HOST` | the API |
+| `KEYCLOAK_HOST` | Keycloak; its public URL is also the token issuer |
+| `STORAGE_HOST` | RustFS; the signed download URLs of documents point here, so the browser must reach it |
+
+First start on an empty server:
+
+```bash
+git clone <repository> visanion && cd visanion
+sh deploy/init-env.sh
+nano deploy/.env
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
+```
+
+`init-env.sh` writes `deploy/.env` (git-ignored, mode 600) with random database, Keycloak, storage and admin
+secrets; fill in the host names, `FRONTEND_PUBLIC_URL`, the SMTP provider and an AI key. Compose refuses to start
+while a required value is empty. Without a domain, `sslip.io` names work: `api.<ip-with-dashes>.sslip.io`.
+
+On the first start PostgreSQL creates `visanion_keycloak`, Keycloak creates its console admin
+(`KEYCLOAK_ADMIN_USERNAME` / `KEYCLOAK_ADMIN_PASSWORD`, console at `https://<KEYCLOAK_HOST>/admin/`) and imports the
+`visanion` realm with the secrets from `.env`, and the API applies every module's migrations. The realm's
+`admin@visanion.local` (password `VISANION_ADMIN_PASSWORD`) can sign in to the admin panel at once; make your own
+account an admin there (`PUT admin/users/{id}/role`) and then delete the imported one in the Keycloak console.
+
+These values are read only on the first start: the console admin, the realm (client secret, frontend URL, SMTP) and
+the PostgreSQL password. Changing them in `.env` later has no effect; change them in the Keycloak console or in
+PostgreSQL instead.
+
+Update: `git pull`, then the same `up -d --build` command. Logs: `docker compose -f deploy/docker-compose.prod.yml logs -f api`.
+
+`ASPNETCORE_FORWARDEDHEADERS_ENABLED` makes the API read the client address from Caddy's `X-Forwarded-For`, so
+anonymous rate limits apply per client and not to everyone behind the proxy. The API's port is never published, so
+only Caddy can set that header.
+
 ## Authentication
 
 Accounts live in Keycloak (realm `visanion`); this API never stores a password. The browser still talks only to
