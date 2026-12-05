@@ -28,6 +28,10 @@ public sealed class InterviewOptions
 
     public string SocketTicketPurgeCron { get; init; } = "*/15 * * * *";
 
+    public int ReadinessInterviews { get; init; } = 3;
+
+    public int ReadinessWindow { get; init; } = 5;
+
     public int WarningLimit(ConductViolation violation) =>
         violation switch
         {
