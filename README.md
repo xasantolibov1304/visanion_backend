@@ -319,6 +319,21 @@ retry) and sends `GenerateFeedbackCommand`, which is idempotent: a report that i
   `GET admin/interviews/{id}/feedback/reports`): ids, statuses, prompt versions, dates. Opening a report's content
   or a transcript needs an audited command, which comes with the Audit module.
 
+### Readiness
+
+`GET interviews/readiness?visaTypeCode=F-1` returns how ready the user is for the interview, from 0 to 100. The
+number is computed on every read from the user's feedback scores, so nothing is stored and a regenerated report
+changes it at once.
+
+- Each finished interview counts once, with the overall score of its latest `Ready` report. Only the newest
+  `Interviews:ReadinessWindow` interviews count (5).
+- The scores are averaged with recency weights (the newest counts `n` times, the oldest once), so improvement
+  shows quickly and an old bad attempt fades.
+- The average is multiplied by `min(count, ReadinessInterviews) / ReadinessInterviews` (3): one interview at 90
+  gives 30%, two give 60%, three or more give 90%. One good attempt is not enough to be called ready.
+- Without `visaTypeCode` every visa type counts. The response also carries the counted interviews, the required
+  number, the weighted average and the latest score, so the client can explain the number.
+
 ### Voice mode
 
 Speech always runs on Gemini (`Ai:Gemini:ApiKey`), whatever provider writes the interview, because Claude has no
