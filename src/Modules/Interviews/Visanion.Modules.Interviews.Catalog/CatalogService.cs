@@ -5,6 +5,7 @@ using Visanion.Common.Domain;
 using Visanion.Modules.Catalog.Application.PromptVersions.GetActivePrompt;
 using Visanion.Modules.Catalog.Application.PromptVersions.GetPromptVersion;
 using Visanion.Modules.Catalog.Application.Questions.GetVisaTypeQuestions;
+using Visanion.Modules.Catalog.Application.VisaTypes.GetVisaTypes;
 using Visanion.Modules.Catalog.Domain.PromptVersions;
 using Visanion.Modules.Interviews.Application.Abstractions.Catalog;
 
@@ -50,6 +51,19 @@ public sealed class CatalogService(ISender sender) : ICatalogService
         return questions.IsSuccess
             ? Result.Success<IReadOnlyList<string>>([.. questions.Data.Select(question => question.Text)])
             : Result.Failure<IReadOnlyList<string>>(questions.Error);
+    }
+
+    public async Task<Result<IReadOnlyDictionary<string, string>>> GetVisaTypeNamesAsync(
+        string countryCode,
+        string locale,
+        CancellationToken cancellationToken = default)
+    {
+        var visaTypes = await sender.Send(new GetVisaTypesQuery(countryCode, locale), cancellationToken);
+
+        return visaTypes.IsSuccess
+            ? Result.Success<IReadOnlyDictionary<string, string>>(
+                visaTypes.Data.ToDictionary(visaType => visaType.Code, visaType => visaType.Name, StringComparer.Ordinal))
+            : Result.Failure<IReadOnlyDictionary<string, string>>(visaTypes.Error);
     }
 
     private async Task<Result<ConsulPrompt>> GetActivePromptAsync(

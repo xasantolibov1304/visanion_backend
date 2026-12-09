@@ -28,6 +28,7 @@ using Visanion.Modules.Interviews.Documents;
 using Visanion.Modules.Interviews.Domain.FeedbackReports;
 using Visanion.Modules.Interviews.Domain.Interviews;
 using Visanion.Modules.Interviews.Domain.SocketTickets;
+using Visanion.Modules.Interviews.Domain.Testimonials;
 using Visanion.Modules.Interviews.Infrastructure.Auditing;
 using Visanion.Modules.Interviews.Infrastructure.Authentication;
 using Visanion.Modules.Interviews.Infrastructure.Database;
@@ -36,6 +37,7 @@ using Visanion.Modules.Interviews.Infrastructure.FeedbackReports;
 using Visanion.Modules.Interviews.Infrastructure.Interviews;
 using Visanion.Modules.Interviews.Infrastructure.Jobs;
 using Visanion.Modules.Interviews.Infrastructure.SocketTickets;
+using Visanion.Modules.Interviews.Infrastructure.Testimonials;
 using Visanion.Modules.Interviews.Infrastructure.Speech;
 using Visanion.Modules.Interviews.Users;
 
@@ -72,6 +74,7 @@ public static class InterviewsModule
         services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<IFeedbackReportRepository, FeedbackReportRepository>();
         services.AddScoped<ISocketTicketRepository, SocketTicketRepository>();
+        services.AddScoped<ITestimonialRepository, TestimonialRepository>();
         services.AddScoped<ConsulRequestBuilder>();
         services.AddScoped<FeedbackRequestBuilder>();
         services.AddScoped<FeedbackDiscussionSetupBuilder>();

@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../../Common/Visanion.Common.Application/Visanion.Common.Application.csproj" />
     <ProjectReference Include="../Visanion.Modules.Catalog.Domain/Visanion.Modules.Catalog.Domain.csproj" />
   </ItemGroup>

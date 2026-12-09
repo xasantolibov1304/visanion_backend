@@ -26,6 +26,11 @@ public interface ICatalogService
         string visaTypeCode,
         string language,
         CancellationToken cancellationToken = default);
+
+    Task<Result<IReadOnlyDictionary<string, string>>> GetVisaTypeNamesAsync(
+        string countryCode,
+        string locale,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed record ConsulPrompt(Guid Id, string Text);

@@ -16,6 +16,12 @@ internal sealed class InterviewRepository(InterviewsDbContext dbContext) : IInte
             x => x.UserId == userId && x.Status == InterviewStatus.InProgress,
             cancellationToken);
 
+    public async Task<Interview?> GetLatestFinishedAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        await dbContext.Interviews
+            .Where(x => x.UserId == userId && x.Status == InterviewStatus.Finished)
+            .OrderByDescending(x => x.FinishedOnUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public void Insert(Interview interview) => dbContext.Interviews.Add(interview);
 
     public async Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
