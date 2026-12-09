@@ -23,6 +23,7 @@ using Visanion.Modules.Interviews.Application.Abstractions.Speech;
 using Visanion.Modules.Interviews.Domain.FeedbackReports;
 using Visanion.Modules.Interviews.Domain.Interviews;
 using Visanion.Modules.Interviews.Domain.SocketTickets;
+using Visanion.Modules.Interviews.Domain.Testimonials;
 
 internal static class TestData
 {
@@ -122,6 +123,18 @@ internal sealed class FakeInterviewRepository : IInterviewRepository
     public Task<bool> HasInProgressAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_interviews.Exists(interview => interview.UserId == userId && interview.IsInProgress));
 
+    public Interview AddFinished(Guid userId)
+    {
+        var interview = AddInProgress(userId);
+        interview.Finish(TestData.StartedOnUtc.AddHours(1));
+        return interview;
+    }
+
+    public Task<Interview?> GetLatestFinishedAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_interviews
+            .Where(interview => interview.UserId == userId && interview.Status == InterviewStatus.Finished)
+            .MaxBy(interview => interview.FinishedOnUtc));
+
     public void Insert(Interview interview) => _interviews.Add(interview);
 
     public Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -150,6 +163,13 @@ internal sealed class FakeUsersService : IUsersService
         Task.FromResult(Profiles.TryGetValue(userId, out var profile)
             ? Result.Success(profile)
             : Result.Failure<ApplicantProfile>(Error.NotFound("User.NotFound", "Not found", "Topilmadi", "Не найдено")));
+
+    public Dictionary<Guid, string> PublicNames { get; } = [];
+
+    public Task<Result<string>> GetPublicNameAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(PublicNames.TryGetValue(userId, out var name)
+            ? Result.Success(name)
+            : Result.Failure<string>(Error.NotFound("User.NotFound", "Not found", "Topilmadi", "Не найдено")));
 }
 
 internal sealed class FakeCatalogService : ICatalogService
@@ -195,6 +215,16 @@ internal sealed class FakeCatalogService : ICatalogService
         Task.FromResult(IsVisaTypeAvailable
             ? Result.Success<IReadOnlyList<string>>(["What will you study?", "Who pays for your studies?"])
             : Result.Failure<IReadOnlyList<string>>(Unavailable));
+
+    public Dictionary<string, IReadOnlyDictionary<string, string>> VisaTypeNames { get; } = [];
+
+    public Task<Result<IReadOnlyDictionary<string, string>>> GetVisaTypeNamesAsync(
+        string countryCode,
+        string locale,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(VisaTypeNames.TryGetValue(countryCode, out var names)
+            ? Result.Success(names)
+            : Result.Failure<IReadOnlyDictionary<string, string>>(Unavailable));
 
     private static readonly Error Unavailable = Error.NotFound("VisaType.NotFound", "Not found", "Topilmadi", "Не найдено");
 
@@ -536,4 +566,30 @@ internal sealed class FakeSocketTicketRepository : ISocketTicketRepository
 
         return Task.CompletedTask;
     }
+}
+
+internal sealed class FakeTestimonialRepository : ITestimonialRepository
+{
+    private readonly List<Testimonial> _testimonials = [];
+
+    public IReadOnlyCollection<Testimonial> Testimonials => _testimonials;
+
+    public Testimonial Add(Guid userId)
+    {
+        var testimonial = Testimonial.Create(userId, TestData.StartedOnUtc);
+        testimonial.Write(5, "Very helpful practice.", true, TestData.StartedOnUtc);
+        testimonial.Attribute("Aziza K.", "US", "F-1");
+        _testimonials.Add(testimonial);
+        return testimonial;
+    }
+
+    public Task<Testimonial?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_testimonials.SingleOrDefault(testimonial => testimonial.Id == id));
+
+    public Task<Testimonial?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_testimonials.SingleOrDefault(testimonial => testimonial.UserId == userId));
+
+    public void Insert(Testimonial testimonial) => _testimonials.Add(testimonial);
+
+    public void Remove(Testimonial testimonial) => _testimonials.Remove(testimonial);
 }

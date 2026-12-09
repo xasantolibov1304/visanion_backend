@@ -405,6 +405,78 @@ namespace Visanion.Modules.Interviews.Infrastructure.Database.Migrations
                     b.ToTable("socket_tickets", "interviews");
                 });
 
+            modelBuilder.Entity("Visanion.Modules.Interviews.Domain.Testimonials.Testimonial", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("author_name");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character(2)")
+                        .HasColumnName("country_code")
+                        .IsFixedLength();
+
+                    b.Property<DateTime>("CreatedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_on_utc");
+
+                    b.Property<DateTime?>("ModeratedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("moderated_on_utc");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer")
+                        .HasColumnName("rating");
+
+                    b.Property<bool>("ShowPublicly")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_publicly");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("text");
+
+                    b.Property<DateTime>("UpdatedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_on_utc");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("VisaTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("visa_type_code");
+
+                    b.HasKey("Id")
+                        .HasName("pk_testimonials");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_testimonials_user_id");
+
+                    b.HasIndex("Status", "ModeratedOnUtc")
+                        .HasDatabaseName("ix_testimonials_status_moderated_on_utc");
+
+                    b.ToTable("testimonials", "interviews");
+                });
+
             modelBuilder.Entity("Visanion.Modules.Interviews.Domain.AnswerReviews.AnswerReview", b =>
                 {
                     b.HasOne("Visanion.Modules.Interviews.Domain.FeedbackReports.FeedbackReport", null)

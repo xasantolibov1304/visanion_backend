@@ -5,6 +5,7 @@ using Visanion.Common.Domain;
 using Visanion.Modules.Interviews.Application.Abstractions.Users;
 using Visanion.Modules.Users.Application.Users.GetApplicantProfile;
 using Visanion.Modules.Users.Application.Users.GetMyProfile;
+using Visanion.Modules.Users.Application.Users.GetUserPublicName;
 
 public sealed class UsersService(ISender sender) : IUsersService
 {
@@ -20,6 +21,13 @@ public sealed class UsersService(ISender sender) : IUsersService
                 profile.Data.HasAiProcessingConsent,
                 ToOnboarding(profile.Data.Onboarding))
             : Result.Failure<ApplicantProfile>(profile.Error);
+    }
+
+    public async Task<Result<string>> GetPublicNameAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var name = await sender.Send(new GetUserPublicNameQuery(userId), cancellationToken);
+
+        return name.IsSuccess ? name.Data.PublicName : Result.Failure<string>(name.Error);
     }
 
     private static ApplicantOnboarding? ToOnboarding(MyOnboardingResponse? onboarding) =>

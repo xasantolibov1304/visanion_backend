@@ -6,6 +6,8 @@ public interface IInterviewRepository
 
     Task<bool> HasInProgressAsync(Guid userId, CancellationToken cancellationToken = default);
 
+    Task<Interview?> GetLatestFinishedAsync(Guid userId, CancellationToken cancellationToken = default);
+
     void Insert(Interview interview);
 
     Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken = default);

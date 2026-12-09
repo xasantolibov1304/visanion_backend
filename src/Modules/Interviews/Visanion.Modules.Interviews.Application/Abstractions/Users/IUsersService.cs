@@ -5,6 +5,8 @@ using Visanion.Common.Domain;
 public interface IUsersService
 {
     Task<Result<ApplicantProfile>> GetApplicantProfileAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    Task<Result<string>> GetPublicNameAsync(Guid userId, CancellationToken cancellationToken = default);
 }
 
 public sealed record ApplicantProfile(string CountryCode, bool HasAiProcessingConsent, ApplicantOnboarding? Onboarding);
