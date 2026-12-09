@@ -5,4 +5,8 @@
     <ProjectReference Include="../Visanion.Modules.Catalog.Application/Visanion.Modules.Catalog.Application.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Visanion.Modules.Catalog.UnitTests" />
+  </ItemGroup>
+
 </Project>

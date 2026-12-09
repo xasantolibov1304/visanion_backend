@@ -1,10 +1,12 @@
 namespace Visanion.Modules.Catalog.UnitTests;
 
+using Visanion.Common.Application.Files;
 using Visanion.Modules.Catalog.Application.Abstractions.Data;
 using Visanion.Modules.Catalog.Domain.Countries;
 using Visanion.Modules.Catalog.Domain.DocumentTypes;
 using Visanion.Modules.Catalog.Domain.PromptVersions;
 using Visanion.Modules.Catalog.Domain.Questions;
+using Visanion.Modules.Catalog.Domain.SuccessStories;
 using Visanion.Modules.Catalog.Domain.VisaTypes;
 
 internal static class TestData
@@ -163,4 +165,67 @@ internal sealed class FakePromptVersionRepository : IPromptVersionRepository
             .Max());
 
     public void Insert(PromptVersion promptVersion) => _versions.Add(promptVersion);
+}
+
+internal sealed class FakeSuccessStoryRepository : ISuccessStoryRepository
+{
+    private readonly List<SuccessStory> _stories = [];
+
+    public IReadOnlyCollection<SuccessStory> Stories => _stories;
+
+    public SuccessStory Add(Guid visaTypeId, bool isPublished = true)
+    {
+        var story = SuccessStory.Create(visaTypeId, 1, true, isPublished, TestData.CreatedOnUtc).Data;
+        story.Rewrite(TestData.English("Tashkent"), TestData.English("Visa approved"), TestData.English("Practised for two weeks."));
+        _stories.Add(story);
+        return story;
+    }
+
+    public Task<SuccessStory?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_stories.SingleOrDefault(story => story.Id == id));
+
+    public void Insert(SuccessStory successStory) => _stories.Add(successStory);
+
+    public void Remove(SuccessStory successStory) => _stories.Remove(successStory);
+}
+
+internal sealed class FakeFileStorage(FakeUnitOfWork unitOfWork) : IFileStorage
+{
+    private readonly Dictionary<string, StoredFile> _files = [];
+    private readonly List<string> _deleted = [];
+
+    public IReadOnlyDictionary<string, StoredFile> Files => _files;
+
+    public IReadOnlyCollection<string> Deleted => _deleted;
+
+    public void Put(string key) => _files[key] = new StoredFile([1], "image/png");
+
+    public Task UploadAsync(string key, StoredFile file, CancellationToken cancellationToken = default)
+    {
+        EnsureNotSaved();
+        _files[key] = file;
+        return Task.CompletedTask;
+    }
+
+    public Task<StoredFile?> DownloadAsync(string key, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_files.GetValueOrDefault(key));
+
+    public Task DeleteAsync(string key, CancellationToken cancellationToken = default)
+    {
+        EnsureNotSaved();
+        _files.Remove(key);
+        _deleted.Add(key);
+        return Task.CompletedTask;
+    }
+
+    public Task<Uri> GetDownloadUrlAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new Uri($"https://storage.test/{key}"));
+
+    private void EnsureNotSaved()
+    {
+        if (unitOfWork.SaveCount > 0)
+        {
+            throw new InvalidOperationException("File storage was changed after SaveChangesAsync.");
+        }
+    }
 }

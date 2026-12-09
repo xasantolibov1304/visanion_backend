@@ -294,7 +294,101 @@ namespace Visanion.Modules.Catalog.Infrastructure.Database.Migrations
                     b.HasIndex("VisaTypeId", "SortOrder")
                         .HasDatabaseName("ix_questions_visa_type_id_sort_order");
 
+                    b.HasIndex("VisaTypeId", "IsActive", "SortOrder")
+                        .HasDatabaseName("ix_questions_visa_type_id_is_active_sort_order");
+
                     b.ToTable("questions", "catalog");
+                });
+
+            modelBuilder.Entity("Visanion.Modules.Catalog.Domain.SuccessStories.SuccessStory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_on_utc");
+
+                    b.Property<bool>("HasApplicantConsent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_applicant_consent");
+
+                    b.Property<string>("ImageKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("image_key");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_published");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTime>("UpdatedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_on_utc");
+
+                    b.Property<Guid>("VisaTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("visa_type_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_success_stories");
+
+                    b.HasIndex("VisaTypeId")
+                        .HasDatabaseName("ix_success_stories_visa_type_id");
+
+                    b.HasIndex("IsPublished", "SortOrder")
+                        .HasDatabaseName("ix_success_stories_is_published_sort_order");
+
+                    b.ToTable("success_stories", "catalog");
+                });
+
+            modelBuilder.Entity("Visanion.Modules.Catalog.Domain.SuccessStoryTranslations.SuccessStoryTranslation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("body");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("city");
+
+                    b.Property<string>("Locale")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("locale");
+
+                    b.Property<Guid>("SuccessStoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("success_story_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_success_story_translations");
+
+                    b.HasIndex("SuccessStoryId", "Locale")
+                        .IsUnique()
+                        .HasDatabaseName("ix_success_story_translations_success_story_id_locale");
+
+                    b.ToTable("success_story_translations", "catalog");
                 });
 
             modelBuilder.Entity("Visanion.Modules.Catalog.Domain.VisaTypeTranslations.VisaTypeTranslation", b =>
@@ -422,6 +516,26 @@ namespace Visanion.Modules.Catalog.Infrastructure.Database.Migrations
                         .HasConstraintName("fk_questions_visa_types_visa_type_id");
                 });
 
+            modelBuilder.Entity("Visanion.Modules.Catalog.Domain.SuccessStories.SuccessStory", b =>
+                {
+                    b.HasOne("Visanion.Modules.Catalog.Domain.VisaTypes.VisaType", null)
+                        .WithMany()
+                        .HasForeignKey("VisaTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_success_stories_visa_types_visa_type_id");
+                });
+
+            modelBuilder.Entity("Visanion.Modules.Catalog.Domain.SuccessStoryTranslations.SuccessStoryTranslation", b =>
+                {
+                    b.HasOne("Visanion.Modules.Catalog.Domain.SuccessStories.SuccessStory", null)
+                        .WithMany("Texts")
+                        .HasForeignKey("SuccessStoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_success_story_translations_success_stories_success_story_id");
+                });
+
             modelBuilder.Entity("Visanion.Modules.Catalog.Domain.VisaTypeTranslations.VisaTypeTranslation", b =>
                 {
                     b.HasOne("Visanion.Modules.Catalog.Domain.VisaTypes.VisaType", null)
@@ -453,6 +567,11 @@ namespace Visanion.Modules.Catalog.Infrastructure.Database.Migrations
                 });
 
             modelBuilder.Entity("Visanion.Modules.Catalog.Domain.Questions.Question", b =>
+                {
+                    b.Navigation("Texts");
+                });
+
+            modelBuilder.Entity("Visanion.Modules.Catalog.Domain.SuccessStories.SuccessStory", b =>
                 {
                     b.Navigation("Texts");
                 });

@@ -30,5 +30,6 @@ internal sealed class QuestionConfiguration : IEntityTypeConfiguration<Question>
         builder.Navigation(x => x.Texts).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.HasIndex(x => new { x.VisaTypeId, x.SortOrder });
+        builder.HasIndex(x => new { x.VisaTypeId, x.IsActive, x.SortOrder });
     }
 }
