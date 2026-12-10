@@ -11,3 +11,29 @@
 {$STORAGE_HOST} {
 	reverse_proxy storage:9000
 }
+
+{$FRONTEND_HOST} {
+	encode zstd gzip
+
+	handle_path /api/* {
+		reverse_proxy api:8080
+	}
+
+	handle /assets/* {
+		root * /srv/visanion-web
+		@built file
+		header @built Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		root * /srv/visanion-web
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+www.{$FRONTEND_HOST} {
+	redir https://{$FRONTEND_HOST}{uri} permanent
+}

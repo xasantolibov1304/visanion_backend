@@ -122,8 +122,10 @@ services:
       API_HOST: ${API_HOST:?set API_HOST in .env}
       KEYCLOAK_HOST: ${KEYCLOAK_HOST}
       STORAGE_HOST: ${STORAGE_HOST}
+      FRONTEND_HOST: ${FRONTEND_HOST:-visanion.com}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/visanion-web:/srv/visanion-web:ro
       - caddy-data:/data
       - caddy-config:/config
 

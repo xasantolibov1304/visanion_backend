@@ -102,13 +102,15 @@ For an existing realm set the theme in the console (**Realm settings → Themes*
 
 `deploy/` runs the whole backend on one server with Docker Compose: PostgreSQL, Keycloak, RustFS, the API (built
 from the root `Dockerfile`) and Caddy, which is the only container with open ports (80, 443) and gets the HTTPS
-certificates. It serves three host names, all pointing at the server's IP:
+certificates. Caddy also serves the frontend's static build. It serves these host names, all pointing at the
+server's IP:
 
 | Variable | Serves |
 |---|---|
 | `API_HOST` | the API |
 | `KEYCLOAK_HOST` | Keycloak; its public URL is also the token issuer |
 | `STORAGE_HOST` | RustFS; the signed download URLs of documents point here, so the browser must reach it |
+| `FRONTEND_HOST` | the frontend (default `visanion.com`); `www.<FRONTEND_HOST>` redirects to it |
 
 First start on an empty server:
 
@@ -142,6 +144,53 @@ as `scheme://host[:port]` without a trailing slash; the API refuses to start oth
 `ASPNETCORE_FORWARDEDHEADERS_ENABLED` makes the API read the client address from Caddy's `X-Forwarded-For`, so
 anonymous rate limits apply per client and not to everyone behind the proxy. The API's port is never published, so
 only Caddy can set that header.
+
+### Frontend
+
+The frontend (a Vite SPA) lives in its own repository; its GitHub Actions workflow builds `dist/` and copies it with
+`rsync` to `/srv/visanion-web` on the server. Caddy mounts that folder read-only and serves it on `FRONTEND_HOST`:
+
+- `/api/*` goes to the API with the `/api` prefix removed (`/api/auth/login` reaches `auth/login`), so the browser
+  calls the API on its own origin. WebSockets pass through as well. `API_HOST` keeps working unchanged.
+- `/assets/*` (Vite's hashed files) is cached for a year as `immutable`; a missing asset is a 404, not the SPA page.
+- every other path serves the file if it exists, otherwise `index.html`, with `Cache-Control: no-cache`, so a new
+  deploy shows at the next page load. A new build needs no Caddy restart.
+
+CORS stays as it is: `FRONTEND_PUBLIC_URL` and `CORS_EXTRA_ORIGIN_1` keep `https://visanion.com` and
+`https://www.visanion.com`, which a browser needs whenever it calls `API_HOST` directly.
+
+Caddy gets the certificate for `FRONTEND_HOST` and its `www` name only after their DNS points at the server. Until
+then it logs certificate errors for those names and keeps retrying; the other hosts are not affected.
+
+One-time server setup for the deploy user (run as root or with `sudo`), **before** `docker compose up`, otherwise
+Docker creates the mounted folder owned by root:
+
+```bash
+apt-get install -y rsync
+adduser --disabled-password --gecos "" deploy
+mkdir -p /srv/visanion-web
+chown deploy:deploy /srv/visanion-web
+chmod 755 /srv/visanion-web
+install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+install -m 600 -o deploy -g deploy /dev/null /home/deploy/.ssh/authorized_keys
+```
+
+Create a key pair for the frontend workflow on your own machine, not on the server:
+
+```bash
+ssh-keygen -t ed25519 -N "" -C "github-actions visanion-web" -f visanion-web-deploy
+```
+
+Append the public key on the server with `restrict` in front, which turns off port forwarding and terminals but
+still lets `rsync` run:
+
+```bash
+echo "restrict $(cat visanion-web-deploy.pub)" >> /home/deploy/.ssh/authorized_keys
+```
+
+The private key (`visanion-web-deploy`) and the server's host key (`ssh-keyscan <server-ip>`) go into the frontend
+repository's GitHub Actions secrets; then delete the local copy of the private key. The workflow should upload with
+`rsync -az --delete --chmod=D755,F644 dist/ deploy@<server-ip>:/srv/visanion-web/`, so Caddy can read every file.
 
 ## Authentication
 
