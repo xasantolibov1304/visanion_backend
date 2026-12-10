@@ -37,3 +37,5 @@
 www.{$FRONTEND_HOST} {
 	redir https://{$FRONTEND_HOST}{uri} permanent
 }
+
+import /etc/caddy/sites/*.caddy

@@ -137,6 +137,21 @@ PostgreSQL instead.
 
 Update: `git pull`, then the same `up -d --build` command. Logs: `docker compose -f deploy/docker-compose.prod.yml logs -f api`.
 
+Caddy mounts `deploy/Caddyfile` as a single file, and `git pull` replaces that file instead of changing it in place, so
+the running container keeps the old version. After a pull that changes the Caddyfile, restart Caddy:
+`docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env restart caddy`.
+
+Sites that belong only to this server (another project on the same machine) go in `deploy/sites/<name>.caddy`, not in
+`deploy/Caddyfile`. The Caddyfile imports every `*.caddy` file there, and git ignores them, so `git pull` never
+conflicts with them. After adding or changing one, restart Caddy the same way. Example `deploy/sites/nop.caddy`:
+
+```caddyfile
+nop.204-168-200-137.sslip.io {
+	encode zstd gzip
+	reverse_proxy nop_web:80
+}
+```
+
 CORS allows only the origins in `Cors:AllowedOrigins` (policy `Frontend`, credentials allowed). In production these are
 `FRONTEND_PUBLIC_URL`, `CORS_EXTRA_ORIGIN_1` and `CORS_EXTRA_ORIGIN_2` from `.env`; an empty one is skipped. Write each
 as `scheme://host[:port]` without a trailing slash; the API refuses to start otherwise.

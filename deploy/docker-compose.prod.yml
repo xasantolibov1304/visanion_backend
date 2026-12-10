@@ -125,6 +125,7 @@ services:
       FRONTEND_HOST: ${FRONTEND_HOST:-visanion.com}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites:/etc/caddy/sites:ro
       - /srv/visanion-web:/srv/visanion-web:ro
       - caddy-data:/data
       - caddy-config:/config
