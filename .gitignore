@@ -487,3 +487,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+deploy/sites/*
+!deploy/sites/.gitkeep
