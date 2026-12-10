@@ -39,6 +39,7 @@ Assembly[] moduleApplicationAssemblies =
 builder.Services.AddApplication(moduleApplicationAssemblies);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddAuthenticationAndAuthorization(builder.Configuration);
+builder.Services.AddFrontendCors(builder.Configuration);
 builder.Services.AddRateLimitPolicies(builder.Configuration);
 builder.Services.AddHealthChecksForApi();
 builder.Services.AddOpenApiDocumentation();
@@ -58,6 +59,7 @@ app.UseExceptionHandler();
 app.MapOpenApiDocumentation();
 app.UseSerilogRequestLogging();
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
+app.UseCors(CorsExtensions.FrontendPolicy);
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

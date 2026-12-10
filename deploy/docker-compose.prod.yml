@@ -91,6 +91,9 @@ services:
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       Database__ApplyMigrationsOnStartup: "true"
       ConnectionStrings__Database: Host=postgres;Port=5432;Database=visanion;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      Cors__AllowedOrigins__0: ${FRONTEND_PUBLIC_URL}
+      Cors__AllowedOrigins__1: ${CORS_EXTRA_ORIGIN_1:-}
+      Cors__AllowedOrigins__2: ${CORS_EXTRA_ORIGIN_2:-}
       Authentication__Authority: https://${KEYCLOAK_HOST}/realms/visanion
       Identity__Keycloak__BaseUrl: https://${KEYCLOAK_HOST}/
       Identity__Keycloak__ClientSecret: ${KEYCLOAK_API_CLIENT_SECRET}
