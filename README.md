@@ -135,6 +135,10 @@ PostgreSQL instead.
 
 Update: `git pull`, then the same `up -d --build` command. Logs: `docker compose -f deploy/docker-compose.prod.yml logs -f api`.
 
+CORS allows only the origins in `Cors:AllowedOrigins` (policy `Frontend`, credentials allowed). In production these are
+`FRONTEND_PUBLIC_URL`, `CORS_EXTRA_ORIGIN_1` and `CORS_EXTRA_ORIGIN_2` from `.env`; an empty one is skipped. Write each
+as `scheme://host[:port]` without a trailing slash; the API refuses to start otherwise.
+
 `ASPNETCORE_FORWARDEDHEADERS_ENABLED` makes the API read the client address from Caddy's `X-Forwarded-For`, so
 anonymous rate limits apply per client and not to everyone behind the proxy. The API's port is never published, so
 only Caddy can set that header.
