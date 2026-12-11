@@ -10,7 +10,7 @@ public sealed class Package
     public string Code { get; set; } = string.Empty;
     public PackageKind Kind { get; set; }
     public long PriceAmount { get; set; }
-    public string Currency { get; set; } = string.Empty;
+    public Currency Currency { get; set; }
     public int? InterviewCredits { get; set; }
     public int? DailyInterviewLimit { get; set; }
     public int FeedbackDiscussionsPerInterview { get; set; }
@@ -26,7 +26,7 @@ public sealed class Package
         string code,
         PackageKind kind,
         long priceAmount,
-        string currency,
+        Currency currency,
         int? interviewCredits,
         int? dailyInterviewLimit,
         int feedbackDiscussionsPerInterview,
@@ -61,7 +61,7 @@ public sealed class Package
 
     public void Change(
         long priceAmount,
-        string currency,
+        Currency currency,
         int? interviewCredits,
         int? dailyInterviewLimit,
         int feedbackDiscussionsPerInterview,

@@ -17,7 +17,7 @@ internal sealed class PackageConfiguration : IEntityTypeConfiguration<Package>
         builder.Property(x => x.Code).HasMaxLength(PackageLimits.CodeMaxLength).IsRequired();
         builder.Property(x => x.Kind).IsRequired();
         builder.Property(x => x.PriceAmount).IsRequired();
-        builder.Property(x => x.Currency).HasMaxLength(PackageLimits.CurrencyLength).IsFixedLength().IsRequired();
+        builder.Property(x => x.Currency).HasConversion<string>().HasMaxLength(PackageLimits.CurrencyLength).IsFixedLength().IsRequired();
         builder.Property(x => x.ValidityDays).IsRequired();
         builder.Property(x => x.CreatedOnUtc).IsRequired();
         builder.Property(x => x.UpdatedOnUtc).IsRequired();

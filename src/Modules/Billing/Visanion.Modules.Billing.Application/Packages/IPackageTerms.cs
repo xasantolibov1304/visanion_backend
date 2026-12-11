@@ -1,9 +1,11 @@
 namespace Visanion.Modules.Billing.Application.Packages;
 
+using Visanion.Modules.Billing.Domain.Packages;
+
 public interface IPackageTerms
 {
     long PriceAmount { get; }
-    string Currency { get; }
+    Currency Currency { get; }
     int? InterviewCredits { get; }
     int? DailyInterviewLimit { get; }
     int FeedbackDiscussionsPerInterview { get; }

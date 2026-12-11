@@ -12,7 +12,7 @@ public class PackageCommandTests
         Code = "starter-10",
         Kind = PackageKind.Credits,
         PriceAmount = 4_900_000,
-        Currency = "UZS",
+        Currency = Currency.UZS,
         InterviewCredits = 10,
         FeedbackDiscussionsPerInterview = 2,
         FeedbackDiscussionMinutes = 5,
@@ -48,11 +48,12 @@ public class PackageCommandTests
     }
 
     [Theory]
-    [InlineData("Starter 10", "UZS", 10, true)]
-    [InlineData("starter-10", "XYZ", 10, true)]
-    [InlineData("starter-10", "UZS", null, true)]
-    [InlineData("starter-10", "UZS", 10, false)]
-    public void CreateValidator_ChecksCodeCurrencyAndCredits(string code, string currency, int? credits, bool fails)
+    [InlineData("Starter 10", Currency.UZS, 10, true)]
+    [InlineData("starter-10", (Currency)99, 10, true)]
+    [InlineData("starter-10", Currency.UZS, null, true)]
+    [InlineData("starter-10", Currency.UZS, 10, false)]
+    [InlineData("starter-10", Currency.USD, 10, false)]
+    public void CreateValidator_ChecksCodeCurrencyAndCredits(string code, Currency currency, int? credits, bool fails)
     {
         var result = new CreatePackageCommandValidator().Validate(
             Create with { Code = code, Currency = currency, InterviewCredits = credits });
@@ -94,7 +95,7 @@ public class PackageCommandTests
             {
                 Id = package.Id,
                 PriceAmount = 5_900_000,
-                Currency = "UZS",
+                Currency = Currency.UZS,
                 InterviewCredits = 12,
                 DailyInterviewLimit = 5,
                 ValidityDays = 90,
