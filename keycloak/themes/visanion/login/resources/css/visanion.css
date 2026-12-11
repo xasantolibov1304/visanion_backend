@@ -1,17 +1,20 @@
 :root {
-    --visanion-brand-50: #eff4ff;
-    --visanion-brand-500: #2f5fe0;
-    --visanion-brand-600: #1f47c2;
-    --visanion-brand-700: #1a3a9c;
-    --visanion-ink: #0e1b33;
-    --visanion-ink-body: #33415c;
-    --visanion-ink-muted: #64708a;
-    --visanion-surface: #f6f8fc;
-    --visanion-line: #e8ecf3;
+    --visanion-brand-50: #eef8f1;
+    --visanion-brand-500: #1e9149;
+    --visanion-brand-600: #15803d;
+    --visanion-brand-700: #126e34;
+    --visanion-ink: #0d1f14;
+    --visanion-ink-body: #2c4034;
+    --visanion-ink-muted: #4a5c50;
+    --visanion-surface: #f4f8f3;
+    --visanion-line: #dce8df;
 
     --keycloak-card-top-color: var(--visanion-brand-600);
     --pf-v5-global--primary-color--100: var(--visanion-brand-600);
     --pf-v5-global--primary-color--200: var(--visanion-brand-700);
+    --pf-v5-global--active-color--100: var(--visanion-brand-600);
+    --pf-v5-global--active-color--200: var(--visanion-brand-700);
+    --pf-v5-global--active-color--300: var(--visanion-brand-500);
     --pf-v5-global--link--Color: var(--visanion-brand-600);
     --pf-v5-global--link--Color--hover: var(--visanion-brand-700);
     --pf-v5-global--FontFamily--text: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -19,7 +22,9 @@
 }
 
 .login-pf body {
-    background: radial-gradient(1200px 600px at 50% -10%, var(--visanion-brand-50), var(--visanion-surface) 70%) fixed;
+    background:
+        radial-gradient(720px 520px at 80% 0%, rgb(21 128 61 / 0.16), transparent 70%),
+        radial-gradient(1200px 600px at 50% -10%, var(--visanion-brand-50), var(--visanion-surface) 70%) fixed;
     color: var(--visanion-ink-body);
 }
 
@@ -30,21 +35,22 @@
     gap: 12px;
     font-size: 26px;
     font-weight: 700;
-    letter-spacing: 2px;
+    letter-spacing: 0.5px;
     color: var(--visanion-ink) !important;
 }
 
 #kc-header-wrapper::before {
     content: "";
-    width: 36px;
-    height: 36px;
+    width: 60px;
+    height: 21px;
     background: url("../img/logo.svg") no-repeat center / contain;
 }
 
 .pf-v5-c-login__main {
     border-radius: 20px;
     overflow: hidden;
-    box-shadow: 0 1px 1px 0 rgb(14 27 51 / 0.06), 0 8px 32px 0 rgb(14 27 51 / 0.10);
+    border: 1px solid var(--visanion-line);
+    box-shadow: 0 1px 1px 0 rgb(13 31 20 / 0.06), 0 8px 32px 0 rgb(13 31 20 / 0.12);
 }
 
 .pf-v5-c-login__main-header {
@@ -59,6 +65,22 @@
 .pf-v5-c-button.pf-m-primary {
     border-radius: 12px;
     font-weight: 600;
+    min-height: 48px;
+    background-color: var(--visanion-brand-600);
+}
+
+.pf-v5-c-button.pf-m-primary:hover,
+.pf-v5-c-button.pf-m-primary:focus {
+    background-color: var(--visanion-brand-700);
+}
+
+.pf-v5-c-button.pf-m-primary:focus-visible {
+    outline: 2px solid var(--visanion-brand-500);
+    outline-offset: 2px;
+}
+
+a {
+    color: var(--visanion-brand-600);
 }
 
 .visanion-info-text {
@@ -68,4 +90,21 @@
 
 .visanion-info-actions {
     margin-top: var(--pf-v5-global--spacer--lg);
+}
+
+.pf-v5-c-alert.pf-m-success {
+    --pf-v5-c-alert--BorderTopColor: var(--visanion-brand-600);
+    --pf-v5-c-alert__icon--Color: var(--visanion-brand-600);
+    --pf-v5-c-alert__title--Color: var(--visanion-brand-700);
+}
+
+.pf-v5-c-form-control:focus-within {
+    --pf-v5-c-form-control--after--BorderBottomColor: var(--visanion-brand-600);
+    outline: 2px solid var(--visanion-brand-500);
+    outline-offset: 0;
+}
+
+.pf-v5-c-form-control > input:focus,
+.pf-v5-c-form-control > select:focus {
+    outline: none;
 }
