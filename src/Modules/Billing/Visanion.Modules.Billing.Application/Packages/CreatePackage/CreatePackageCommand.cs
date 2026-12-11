@@ -12,7 +12,7 @@ public sealed record CreatePackageCommand : ICommand<Guid>, IPackageTerms
     public string Code { get; init; } = string.Empty;
     public PackageKind Kind { get; init; }
     public long PriceAmount { get; init; }
-    public string Currency { get; init; } = string.Empty;
+    public Currency Currency { get; init; }
     public int? InterviewCredits { get; init; }
     public int? DailyInterviewLimit { get; init; }
     public int FeedbackDiscussionsPerInterview { get; init; }

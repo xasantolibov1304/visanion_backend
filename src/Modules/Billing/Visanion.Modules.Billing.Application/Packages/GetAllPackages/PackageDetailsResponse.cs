@@ -7,7 +7,7 @@ public sealed record PackageDetailsResponse(
     string Code,
     PackageKind Kind,
     long PriceAmount,
-    string Currency,
+    Currency Currency,
     int? InterviewCredits,
     int? DailyInterviewLimit,
     int FeedbackDiscussionsPerInterview,

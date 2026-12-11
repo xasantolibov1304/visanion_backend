@@ -3,6 +3,7 @@ namespace Visanion.Modules.Billing.UnitTests.BillingAccounts;
 using Visanion.Modules.Billing.Domain.BillingAccounts;
 using Visanion.Modules.Billing.Domain.Entitlements;
 using Visanion.Modules.Billing.Domain.InterviewCharges;
+using Visanion.Modules.Billing.Domain.Packages;
 
 public class BillingAccountTests
 {
@@ -69,7 +70,7 @@ public class BillingAccountTests
         var adminId = Guid.NewGuid();
 
         var entitlement = _account.Grant(package, EntitlementSource.Admin, adminId, TestData.Now);
-        package.Change(1, "UZS", 99, null, 9, 9, 1, 0, TestData.Now);
+        package.Change(1, Currency.UZS, 99, null, 9, 9, 1, 0, TestData.Now);
 
         Assert.Equal(10, entitlement.CreditsTotal);
         Assert.Equal(2, entitlement.FeedbackDiscussionsPerInterview);

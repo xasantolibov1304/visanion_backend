@@ -2,7 +2,6 @@ namespace Visanion.Modules.Billing.Application.Packages;
 
 using FluentValidation;
 using Visanion.Common.Application.Localization;
-using Visanion.Common.Application.Validation;
 
 internal static class PackageTermsValidator
 {
@@ -10,7 +9,7 @@ internal static class PackageTermsValidator
         where T : IPackageTerms
     {
         validator.RuleFor(x => x.PriceAmount).InclusiveBetween(0, PackageLimits.MaxPriceAmount);
-        validator.RuleFor(x => x.Currency).NotEmpty().CurrencyCode();
+        validator.RuleFor(x => x.Currency).IsInEnum();
         validator.RuleFor(x => x.ValidityDays).InclusiveBetween(1, PackageLimits.MaxValidityDays);
         validator.RuleFor(x => x.SortOrder).GreaterThanOrEqualTo(0);
         validator.RuleFor(x => x.Names).Translations(PackageLimits.NameMaxLength);
